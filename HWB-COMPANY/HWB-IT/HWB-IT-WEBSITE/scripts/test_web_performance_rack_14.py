@@ -828,6 +828,9 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
                 patch("core.services.notification_service.send_subcontractor_onboarding_invite_email", return_value=(True, "mocked")),
                 patch("core.services.notification_service.send_subcontractor_onboarding_completed_notifications", return_value=True),
                 patch("core.services.notification_service.send_subcontractor_approved_email", return_value=(True, "mocked")),
+                patch("core.services.notification_service.send_employee_onboarding_invite_email", return_value=(True, "mocked")),
+                patch("core.services.notification_service.send_employee_onboarding_completed_notifications", return_value={"telegram": False}),
+                patch("core.services.notification_service.requests.post"),
                 patch("core.services.email_service.transmit_email", return_value=(True, "mocked")),
                 patch("blueprints.crm_api.transmit_email", return_value=(True, "mocked")),
             ):

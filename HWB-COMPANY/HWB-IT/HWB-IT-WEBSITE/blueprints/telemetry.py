@@ -344,7 +344,7 @@ def track_email_open(tracking_token):
                         import os, requests as _req
                         tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
                         ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
-                        if tg_tok and ceo_cid:
+                        if tg_tok and ceo_cid and not current_app.config.get('TESTING'):
                             _req.post(
                                 f"https://api.telegram.org/bot{tg_tok}/sendMessage",
                                 json={

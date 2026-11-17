@@ -10,6 +10,20 @@ from typing import Dict, Any, Tuple
 from core.services.email_service import transmit_email
 from core.services.sanitizer import clean_phone, clean_email
 
+
+def _is_testing_mode() -> bool:
+    """Returns True inside automated test suites so test fixtures never send live Telegram alerts."""
+    if os.environ.get("SIGMA_TESTING_MODE") == "1":
+        return True
+    try:
+        from flask import current_app, has_app_context
+        if has_app_context() and bool(current_app.config.get("TESTING")):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def get_active_telegram_recipients() -> list:
     """
     Collects all authorized Telegram Chat IDs from environment and PostgreSQL Users table.
@@ -48,6 +62,9 @@ def send_lead_telegram_alert(lead_data: Dict[str, Any]) -> Tuple[bool, str]:
     """
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_ids = get_active_telegram_recipients()
+
+    if _is_testing_mode():
+        return True, "Suppressed in TESTING mode"
 
     if not bot_token:
         print("[NOTIFY_WARN] TELEGRAM_BOT_TOKEN not configured in environment.", flush=True)
@@ -302,6 +319,9 @@ def send_applicant_telegram_alert(applicant_data: Dict[str, Any]) -> Tuple[bool,
     """
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_ids = get_active_telegram_recipients()
+
+    if _is_testing_mode():
+        return True, "Suppressed in TESTING mode"
 
     if not bot_token:
         print("[NOTIFY_WARN] TELEGRAM_BOT_TOKEN not configured in environment.", flush=True)
@@ -611,6 +631,9 @@ def send_subcontractor_telegram_alert(partner_data: Dict[str, Any]) -> Tuple[boo
     """
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_ids = get_active_telegram_recipients()
+
+    if _is_testing_mode():
+        return True, "Suppressed in TESTING mode"
 
     if not bot_token:
         print("[NOTIFY_WARN] TELEGRAM_BOT_TOKEN not configured in environment.", flush=True)
@@ -993,7 +1016,7 @@ def send_subcontractor_onboarding_completed_notifications(partner_data: Dict[str
     # 1. Telegram Alert to Executive Team
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_ids = get_active_telegram_recipients()
-    if bot_token and chat_ids:
+    if bot_token and chat_ids and not _is_testing_mode():
         tg_msg = (
             "✅ *1099 ONBOARDING PACKET SUBMITTED*\n"
             "━━━━━━━━━━━━━━━━━━\n"
@@ -1332,7 +1355,7 @@ def send_employee_onboarding_completed_notifications(emp_data: Dict[str, Any]) -
     # 1. Telegram Alert to Executive Team
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_ids = get_active_telegram_recipients()
-    if bot_token and chat_ids:
+    if bot_token and chat_ids and not _is_testing_mode():
         tg_msg = (
             "✅ *W-2 EMPLOYEE ONBOARDING COMPLETED*\n"
             "━━━━━━━━━━━━━━━━━━\n"
