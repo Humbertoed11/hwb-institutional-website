@@ -190,7 +190,7 @@
     "access_tier": "EXECUTIVE"
   },
   {
-    "title": "SigmaFidelity\u2122 Daily Executive Summary",
+    "title": "SigmaFidelity™ Daily Executive Summary",
     "id": "HWB-COMMS-2026-03-05-SIGMAFIDELITY-EXECUTIVE-SUMMARY.HTML",
     "dept": "EXECUTIVE",
     "file": "hwb-comms-2026-03-05-sigmafidelity-executive-summary.html",
@@ -344,9 +344,9 @@
     "id": "HWB-IT-BOOK-001",
     "dept": "IT",
     "file": "building-brains-with-george.html",
-    "version": "1.0.0",
+    "version": "18.0.0",
     "compliance": "UPDATED",
-    "date": "07/20/2026",
+    "date": "11/16/2026",
     "access_tier": "STAFF"
   },
   {
@@ -504,9 +504,9 @@
     "id": "HWB-QMS-11.10",
     "dept": "IT",
     "file": "hwb-qms-11.10_spam_protection_honey-pot_ingestion_and_telegraph_integration_sop.html",
-    "version": "4.0.0",
+    "version": "4.2.0",
     "compliance": "UPDATED",
-    "date": "10-01-2026",
+    "date": "11/16/2026",
     "access_tier": "STAFF"
   },
   {
@@ -650,13 +650,13 @@
     "access_tier": "STAFF"
   },
   {
-    "title": "Master Chronicle Book: From Mops to Machines \u2014 The Creation of SigmaAcademy\u2122",
+    "title": "Master Chronicle Book: From Mops to Machines — The Creation of SigmaAcademy™",
     "id": "HWB-ACADEMY-BOOK-001",
     "dept": "OPERATIONS",
     "file": "hwb-qms-book-01_from_mops_to_machines_the_creation_of_sigma_academy.html",
-    "version": "5.7.0",
+    "version": "5.7.11",
     "compliance": "UPDATED",
-    "date": "11/12/2026",
+    "date": "11/16/2026",
     "access_tier": "STAFF"
   },
   {
@@ -940,7 +940,7 @@
     "access_tier": "STAFF"
   },
   {
-    "title": "SigmaFidelity\u2122 DMADV Design Roadmap",
+    "title": "SigmaFidelity™ DMADV Design Roadmap",
     "id": "HWB-QMS-STRAT-003",
     "dept": "QMS",
     "file": "hwb-qms-strat-003_dmadv_design_roadmap.html",
@@ -950,7 +950,7 @@
     "access_tier": "STAFF"
   },
   {
-    "title": "SigmaFidelity\u2122 DMAIC Execution Roadmap",
+    "title": "SigmaFidelity™ DMAIC Execution Roadmap",
     "id": "HWB-QMS-STRAT-002",
     "dept": "QMS",
     "file": "hwb-qms-strat-002_s4-iee_execution_roadmap.html",
@@ -960,7 +960,7 @@
     "access_tier": "STAFF"
   },
   {
-    "title": "SigmaFidelity\u2122 Market Launch: Arrow Diagram",
+    "title": "SigmaFidelity™ Market Launch: Arrow Diagram",
     "id": "HWB-QMS-STRAT-008",
     "dept": "QMS",
     "file": "hwb-qms-strat-008_project_arrow_diagram.html",
@@ -1034,9 +1034,9 @@
     "id": "HWB-QMS-7.5-BO-CRM",
     "dept": "QMS",
     "file": "hwb-qms-7.5_backoffice_and_crm_management_sop.html",
-    "version": "3.0.0",
+    "version": "6.3.0",
     "compliance": "UPDATED",
-    "date": "10/24/2026",
+    "date": "11/16/2026",
     "access_tier": "STAFF"
   },
   {
@@ -1044,9 +1044,9 @@
     "id": "HWB-QMS-9.5",
     "dept": "QMS",
     "file": "hwb-qms-9.5_cloud_deployment_and_infrastructure_log.html",
-    "version": "5.0",
+    "version": "5.7.11",
     "compliance": "UPDATED",
-    "date": "09-21-2026",
+    "date": "11/16/2026",
     "access_tier": "STAFF"
   },
   {
@@ -1140,7 +1140,7 @@
     "access_tier": "STAFF"
   },
   {
-    "title": "Standard Operating Procedure: HWB Multi-Brain\u2122 Consensus",
+    "title": "Standard Operating Procedure: HWB Multi-Brain™ Consensus",
     "id": "HWB-QMS-11.8-CONSENSUS",
     "dept": "QMS",
     "file": "hwb-qms-11.8_hwb_multi-brain_consensus_sop.html",
@@ -1270,7 +1270,7 @@
     "access_tier": "EXECUTIVE"
   },
   {
-    "title": "Standard Operating Procedure: Sigmafidelity\u2122 Web & Ui Standardization Sop",
+    "title": "Standard Operating Procedure: Sigmafidelity™ Web & Ui Standardization Sop",
     "id": "HWB-QMS-7.2",
     "dept": "QMS",
     "file": "hwb-qms-7.2_backoffice_ui_standardization_sop.html",
@@ -1610,7 +1610,7 @@
     "access_tier": "AUDITOR"
   },
   {
-    "title": "Standard Operating Procedure: SigmaFidelity\u2122 Social Media Strategy",
+    "title": "Standard Operating Procedure: SigmaFidelity™ Social Media Strategy",
     "id": "HWB-MKT-SOC-001",
     "dept": "SALES-MARKETING",
     "file": "hwb-mkt-soc-001_social_media_strategy_and_tactics.html",

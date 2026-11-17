@@ -3717,6 +3717,32 @@
       "2026-11-16T00:00:00",
       "2026-11-16T15:19:57.499616",
       null
+    ],
+    [
+      287,
+      "BUG-190: `Upgrade to Client Account` Button (`POST /api/v1/leads/<id>/promote` on `Apple Creek Frisco` `Lead #1002990`) Failed on Live Azure With `column \"umbrella_name\" of relation \"Customers\" does not exist` & Manual `+ New Client Account` (`add_account`) Had `19`-Column vs `18`-Value SQL Placeholder Mismatch — Added Migration `057` (`apply_migration_057_customers_schema_parity` in `database/schema_engine.py`) + `_ensure_customers_enterprise_columns()` (`blueprints/crm_api.py`) aligning `umbrella_name`, `is_dnc`, and all `20` Client Account lifecycle/billing/COI columns on `\"Customers\"` across Local Docker & Live Azure, carried over `facility_type`, `industry`, `cleanable_sqft`, and linked `\"Contacts\"` rows during `api_lead_promote()`, and restored the missing `19th` `%s` placeholder in `add_account()` (`blueprints/operations.py`). Certified by `test_62` (`61/61` Rack 14 + `85/85` SOC 2 PASS). (`Upgrade to Client Account` (`POST /api/v1/leads/<id>/promote`) Missing `\"Customers\"` Columns on Live Azure & Manual `add_account` Placeholder Mismatch)",
+      "System Integrity",
+      "RESOLVED",
+      3,
+      "",
+      "1. **Full `\"Customers\"` Column Parity (`database/schema_engine.py` Migration `057`, `blueprints/crm_api.py`):** Added `apply_migration_057_customers_schema_parity()` and per-worker `_ensure_customers_enterprise_columns()` ensuring `umbrella_name`, `is_dnc`, and all `20` Client Account billing, contract, COI, and cleanable square-footage columns exist across Local Docker and Live Azure.\n2. **Hardened `api_lead_promote()` & `add_account()` (`blueprints/crm_api.py`, `blueprints/operations.py`):** Carried over `facility_type`, `industry`, and `cleanable_sqft` during Lead-to-Client-Account upgrade, linked existing `\"Contacts\"` rows (`lead_id -> account_id`), added server-side error logging on `api_lead_promote()`, and restored the `19th` `%s` placeholder in `add_account()`.",
+      "",
+      "2026-11-16T00:00:00",
+      "2026-11-16T21:50:04.362491",
+      null
+    ],
+    [
+      288,
+      "BUG-191: Automated Rack 14 Test Suite (`test_19` `Valeria Solis` W-2 Onboarding Fixture) Fired Live Telegram Alerts to CEO Phone & Local Dev Held `2` Upgraded Client Accounts + `32` `[CALENDAR VISIT]` Daycare Notes Unsynced to Live Azure — Added `_is_testing_mode()` (`TESTING` / `SIGMA_TESTING_MODE`) guard across all 5 Telegram dispatchers in `core/services/notification_service.py` + `blueprints/telemetry.py`, mocked `send_employee_onboarding_completed_notifications` in `test_19`, and synced `Apple Creek Frisco` (`Customer ID #2`), `New Generation Learning Center` (`Customer ID #3`), and all `34/34` `[CALENDAR VISIT]` notes (`0` unmatched) onto Live Azure (`v5.7.11`). (Automated Rack 14 Test Suite (`test_19` `Valeria Solis`) Fired Live Telegram Alerts & Unsynced Dev Client Accounts / Daycare Visit Notes)",
+      "System Integrity",
+      "RESOLVED",
+      2,
+      "",
+      "1. **Silent `TESTING` Mode Telegram Guard (`core/services/notification_service.py`, `blueprints/telemetry.py`, `scripts/test_web_performance_rack_14.py`):** Added `_is_testing_mode()` (`current_app.config.get(\"TESTING\")` or `SIGMA_TESTING_MODE=1`) across all 5 Telegram dispatchers in `notification_service.py` plus open-tracking alerts in `telemetry.py`, and mocked `send_employee_onboarding_completed_notifications` in `test_19`.\n2. **100% Live Azure Client Account & Daycare Visit Notes Sync (`v5.7.11`):** Promoted `Apple Creek Frisco` (`Lead #1002990` -> `ACC-#0002` / `customer_id = 2` with `Tammie Williams` & `Karen Barron` contacts and `03/11/2025` Nita site visit) and `New Generation Learning Center` (`Lead #1004658` -> `ACC-#0003` / `customer_id = 3`) on Live Azure, and synchronized all `34/34` `[CALENDAR VISIT]` daycare field notes and `Calendar Site Visit` timeline entries (`0` unmatched).",
+      "",
+      "2026-11-16T00:00:00",
+      "2026-11-16T21:50:04.367075",
+      null
     ]
   ],
   "incidents": [

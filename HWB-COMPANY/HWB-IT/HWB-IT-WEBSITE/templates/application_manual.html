@@ -508,9 +508,9 @@
             <div>
                 <div class="doc-meta-bar">
                     <span class="doc-badge doc-badge-blue">Official Application Manual</span>
-                    <span class="doc-badge doc-badge-green">● Release 3.5.0-Enterprise</span>
+                    <span class="doc-badge doc-badge-green">● Release 3.6.0-Enterprise</span>
                     <span class="doc-badge doc-badge-slate">ISO 9001:2026 (ISO 9001:2015+Amd 1:2024) &amp; SOC 2 Type II</span>
-                    <span class="doc-badge doc-badge-slate">Updated October 29, 2026</span>
+                    <span class="doc-badge doc-badge-slate">Updated November 16, 2026</span>
                 </div>
                 <h1>HWB Application Operating Manual</h1>
                 <p style="color: #64748b; font-size: 0.95rem; margin: 0; max-width: 820px;">
@@ -1009,6 +1009,7 @@
             <li><strong>Standing Facility Brief, Pinned Notes, Inline Edit &amp; Version History (<code>BUG-161</code>–<code>BUG-162</code>):</strong> Every lead includes a permanent <strong>Standing Facility Brief</strong> plus a timestamped <strong>Call &amp; Note Stream</strong> visible across the table hover card, the Lead Overview tab, the Stage &amp; Call History timeline (with <code>All / 📌 Pinned / 📞 Calls / 📝 Notes / 🏢 Walkthroughs</code> filters), and the 2-Minute Calling Console. Any note can be pinned (<code>📌</code>), edited inline (<code>✏️ Edit</code>), restored to an earlier version (<code>🕓 History &rarr; ↩ Restore</code>), or deleted in one click (<code>🗑️</code>) with instant screen refresh. Typing key details inside a call note (such as an email address, phone number, square footage, capacity, monthly budget, or current cleaning vendor) automatically updates those fields on the lead record, and checking <strong>Share across Sister Locations</strong> copies vendor intelligence across all schools under the same corporate umbrella.</li>
             <li><strong>Mandatory Follow-Up &amp; Task Engine (<code>BUG-165</code>):</strong> No active lead can be left without a scheduled next step. Saving any note or call outcome across the Quick Call Log, Hover Card, Lead Overview, or Calling Console automatically assigns or verifies a future business-day <strong>Next Follow-Up Date</strong> (recognizing natural-language phrases like <em>"call back tomorrow"</em> or <em>"next week"</em> and skipping weekends). Every note creates a tracked follow-up task with a 1-click <strong><code>✓ Mark Done</code></strong> button, and operators can filter all due or overdue follow-ups using the <strong><code>⏰ Follow-Ups Due</code></strong> toolbar button or search tokens (<code>followup:due</code>, <code>followup:overdue</code>, <code>followup:today</code>).</li>
             <li><strong>Universal Grid Engine &amp; Dual Horizontal Scrollbars (<code>BUG-164</code> &amp; <code>BUG-168</code>):</strong> Custom dragged column orders, resized column widths, and personal view presets are saved directly to your user profile in PostgreSQL so your layout stays intact across page changes and searches. Whenever active columns extend past the right edge of your monitor, a <strong>Top Synced Horizontal Scrollbar Rail</strong> (with <code>⏮ / ◀ Left / Right ▶ / ⏭</code> quick-scroll buttons) appears right above the table header and an <strong>Always-Visible Sticky Bottom Scrollbar</strong> docks to the bottom edge of the screen so you never have to scroll down to row 50 to pan left or right.</li>
+            <li><strong>1-Click <code>✅ Upgrade to Client Account</code> &amp; Full Contact/Note Handoff (<code>BUG-190</code>):</strong> Clicking <strong><code>✅ Upgrade to Client Account</code></strong> inside the Lead Details modal promotes the facility into <strong>Client Accounts</strong> while carrying over building type, industry, cleanable square footage, standing facility notes, call/visit timeline entries, corporate umbrella grouping, and all linked decision-maker contacts.</li>
         </ul>
     </section>
 
@@ -1217,28 +1218,28 @@
                         <td>Displays destination contact address verified from Texas license data.</td>
                     </tr>
                     <tr>
-                        <td><span class="element-code">Status Badge</span></td>
-                        <td>Status Tag</td>
-                        <td>Pending, Sent, Failed, Scheduled</td>
-                        <td>Indicates current queue status in the delivery pipeline.</td>
+                        <td><span class="element-code">Status Badge &amp; Color-Coded Row</span></td>
+                        <td>Live Delivery Board</td>
+                        <td>Waiting, Emerald Sent, Mint Opened, Orange Returned, Red Failed</td>
+                        <td>Campaign rows stay visible in place after clicking <strong>Release</strong>: <strong>Emerald Green</strong> = Sent, <strong>Mint/Teal</strong> = Opened or Clicked, <strong>Orange</strong> = Returned/Bounced (auto-detected from Microsoft 365 Inbox), <strong>Red</strong> = Failed (with 1-click Retry), <strong>Purple</strong> = Blocked, and <strong>Gray</strong> = Rejected.</td>
                     </tr>
                     <tr>
-                        <td><span class="element-code">Approve &amp; Send</span></td>
-                        <td>Action Button</td>
-                        <td>Single click action</td>
-                        <td>Releases the staged message for immediate delivery via Microsoft Graph.</td>
+                        <td><span class="element-code">Release &amp; Reject</span></td>
+                        <td>In-Place Action Buttons</td>
+                        <td>Zero-reload single click</td>
+                        <td>Sends or rejects the staged message immediately via Microsoft Graph without reloading or leaving the Email Marketing screen, updating Sent/Waiting counters in real time.</td>
                     </tr>
                     <tr>
-                        <td><span class="element-code">Bookings Link</span></td>
-                        <td>URL Link</td>
-                        <td>Microsoft Bookings URL</td>
-                        <td>Automated link allowing directors to pick an in-person walkthrough date.</td>
+                        <td><span class="element-code">Walkthrough Calendar</span></td>
+                        <td>Live Microsoft 365 Picker</td>
+                        <td>Mon–Fri, 9:00 AM – 4:00 PM CT</td>
+                        <td>Opens a unified <code>980px</code> calendar across all 5 scheduling screens showing real-time open slots (<code>45-minute</code> visit + <code>1-hour</code> DFW travel buffer before and after off-site meetings) and <strong>Nearby Route</strong> corridor hints without exposing private meeting titles.</td>
                     </tr>
                     <tr>
-                        <td><span class="element-code">Dual-Layer Open Verification</span></td>
+                        <td><span class="element-code">Self-Pixel &amp; Open Verification</span></td>
                         <td>Tracking Pixel + Read Receipt</td>
-                        <td>Pending &rarr; Sent &rarr; Opened</td>
-                        <td>Combines an invisible open-tracking beacon with Microsoft Exchange delivery/read receipts. When opened, the Outbox badge switches to <strong>OPENED</strong>, the linked Lead promotes to <strong>Engaged</strong>, and an instant Telegram alert notifies leadership.</td>
+                        <td>Sent &rarr; Opened (Admin-Safe)</td>
+                        <td>Strips tracking images inside backoffice preview panes and blocks open/click counts until a message is actually sent (<code>sent_at IS NOT NULL</code>). Once opened by the customer, the row turns Mint/Teal, the linked Lead advances to <strong>Engaged</strong>, and a Telegram alert notifies leadership.</td>
                     </tr>
                 </tbody>
             </table>
@@ -1533,7 +1534,7 @@
 
         <h3>6.4 Security Governance &amp; Poka-Yoke Protections</h3>
         <ul>
-            <li><strong>Tamper-Proof Role Presets:</strong> Custom changes are allowed for edge cases, but clicking <strong>Reset to Role Defaults</strong> instantly reverts checkboxes to verified corporate policy.</li>
+            <li><strong>Tamper-Proof Role Presets &amp; Dedicated Campaign Access (<code>BUG-185</code>):</strong> Both the Add User and Edit User modals include the full module permission matrix—including the dedicated <strong>Email Campaigns (Send &amp; Remove)</strong> (<code>campaigns</code>) module, which is disabled by default for <code>Sales</code>, <code>Operator</code>, <code>Estimator</code>, <code>Technician</code>, and <code>Custom</code> accounts unless explicitly granted by leadership. Clicking <strong>Reset to Role Defaults</strong> reverts checkboxes to corporate policy.</li>
             <li><strong>Strict Sales Territory Isolation (BUG-126–BUG-130):</strong> Accounts with the <code>Sales</code> role are automatically routed on login to their permitted workspace and strictly restricted at the database query level to leads (<code>owner_id</code>), clients (<code>assigned_rep_id</code>), and construction bids (<code>assigned_rep_id</code>) explicitly assigned to their user ID.</li>
             <li><strong>Zero Internal Process Jargon on Public &amp; Client-Facing Surfaces (BUG-147):</strong> Public webpages, partner/employee onboarding portals, training certificates, authentication screens, and outbound client emails present clean, plain-spoken commercial business language without exposing internal SOP numbers, database table names, cryptographic cipher labels, or internal AI agent personas. The footer version and commit badge is visible only to signed-in staff.</li>
             <li><strong>Audit Logging:</strong> Every user role change and password reset event is written to immutable database logs with the administrator's timestamp and IP address.</li>

@@ -3,7 +3,7 @@
     <!-- 0.0 DOCUMENT CONTROL -->
     <div class="sop-meta">
         <div class="meta-unit"><span class="meta-label">Document ID</span><span class="meta-val">HWB-QMS-9.5</span></div>
-        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">5.4.2</span></div>
+        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">5.7.11</span></div>
         <div class="meta-unit"><span class="meta-label">Status</span><span class="meta-val" style="color: #16a34a;">● APPROVED</span></div>
         <div class="meta-unit"><span class="meta-label">Clause</span><span class="meta-val">7.5</span></div>
     </div>
@@ -27,7 +27,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Version</strong></td>
-<td style="text-align: left;">5.4.2</td>
+<td style="text-align: left;">5.7.11</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Status</strong></td>
@@ -43,7 +43,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Effective Date</strong></td>
-<td style="text-align: left;">10/14/2026</td>
+<td style="text-align: left;">11/16/2026</td>
 </tr>
 </tbody>
 </table>
@@ -51,6 +51,20 @@
 <h2 id="1-purpose">1. Purpose</h2>
 <p>This log documents the deployment lifecycle and infrastructure modifications of the SigmaFidelity™ suite in the Azure Cloud environment.</p>
 <h2 id="2-deployment-log-phase-6-containerization-autonomy">2. Deployment Log</h2>
+
+<h3 id="session-date-11162026"><strong>Session Dates: 11/12/2026–11/16/2026 (Phase 8: Releases v5.7.0–v5.7.11 — Sovereign Recovery, Live Microsoft 365 Walkthrough Calendar, Workforce &amp; Bot Shields, Color-Coded Outbox Delivery Board &amp; Live Azure Client Account Parity)</strong></h3>
+<ul>
+<li><strong>Action</strong>: Built, certified, and deployed Releases <code>v5.7.0 (8cf8872)</code> through <code>v5.7.11 (ea0cf23)</code> to Live Microsoft Azure Web App for Containers (<code>https://www.hwbcleaning.com</code> via <code>hwbprodacr.azurecr.io</code>).</li>
+<li><strong>Goal</strong>: 100% Dev-to-Live PostgreSQL 16.15 schema and operational parity, zero bot contamination, real-time Microsoft 365 walkthrough availability, in-place campaign delivery visibility, and silent automated test execution.</li>
+<li><strong>Modifications</strong>: <ul>
+<li><strong>Workforce Security &amp; Sovereign Recovery (<code>v5.7.0</code>–<code>v5.7.3</code> / Migrations 053–054)</strong>: Deployed <code>peter_sentinel.py v2.0.0</code> + native Linux <code>ext4</code> hourly snapshots, 8 partial <code>UNIQUE</code> Workforce phone/email/Tax-ID HMAC indexes (<code>ssn_hmac</code> / <code>ein_hmac</code>), mandatory 9-digit business EIN on 1099 onboarding, and 3-API Google Cloud integration (GA4, GSC, Google Places 14,400s cache shield).</li>
+<li><strong>Campaign Permissions, Walkthrough Calendar &amp; Bot Shield (<code>v5.7.5</code> / Migration 055 / BUG-185–187)</strong>: Added dedicated <code>campaigns</code> module + Sales <code>owner_id</code> isolation across 16 marketing endpoints, 6-Pillar Live Microsoft 365 Walkthrough Calendar with 45-min visits and 1-hour DFW travel buffers across 5 scheduling surfaces, and Public Workforce/Quote/Login Bot Shield + North American <code>[2-9]</code> phone validation + Rack 9 <code>24h / 30d</code> metrics.</li>
+<li><strong>Campaign Self-Pixel Lock &amp; Color-Coded Outbox Delivery Board (<code>v5.7.6</code>–<code>v5.7.9</code> / Migration 056 / BUG-188–189)</strong>: Locked open/click tracking to <code>sent_at IS NOT NULL</code>, wired <code>campaign_mode=True</code> + RFC 8058 One-Click Unsubscribe, deployed 10-second <code>2027 operating budget</code> copy on Campaign <code>CMP-20261110-A25E</code>, preserved submitter button values in <code>sigma_button_lock.js</code>, and added the Color-Coded Outbox Delivery Board + Microsoft Graph Bounce Scanner.</li>
+<li><strong>Live Azure <code>"Customers"</code> Schema Parity &amp; Silent Test Telegram Guard (<code>v5.7.10</code>–<code>v5.7.11</code> / Migration 057 / BUG-190–191)</strong>: Aligned <code>umbrella_name</code>, <code>is_dnc</code>, and all <code>20</code> Client Account lifecycle/billing/COI columns on Live Azure <code>"Customers"</code>, promoted <code>Apple Creek Frisco</code> (<code>ACC-#0002</code>) and <code>New Generation Learning Center</code> (<code>ACC-#0003</code>), synced <code>34/34</code> <code>[CALENDAR VISIT]</code> daycare notes, and suppressed live Telegram notifications when <code>TESTING=True</code>.</li>
+</ul>
+</li>
+<li><strong>Status</strong>: <strong>DEPLOYED, VERIFIED &amp; CERTIFIED IN PRODUCTION (<code>v5.7.11 / ea0cf23</code> — <code>61/61</code> Rack 14 + <code>85/85</code> SOC 2)</strong>.</li>
+</ul>
 
 <h3 id="session-date-10142026"><strong>Session Date: 10/14/2026 (Phase 7: Zero-Cost Scalability &amp; Concurrency Multiplier)</strong></h3>
 <ul>
@@ -88,8 +102,8 @@
 <li><strong>Container Registry</strong>: <code>hwbprodacr.azurecr.io</code> (Private)</li>
 <li><strong>Deployment Endpoint</strong>: <code>https://www.hwbcleaning.com</code></li>
 <li><strong>Runtime Environment</strong>: Docker (Python 3.12-slim / Gunicorn 3 workers &times; 8 threads = 24 concurrency slots)</li>
-<li><strong>Edge Network</strong>: Cloudflare Anycast CDN with 7-Day Static Asset Caching &amp; Full Strict SSL</li>
-<li><strong>Data Architecture</strong>: High-Density Hardened Postgres 13 (28 Connection Pool Ceiling)</li>
+<li><strong>Edge Network</strong>: Cloudflare Anycast CDN with 7-Day Static Asset Caching, Origin IPv4 Lock &amp; Full Strict SSL</li>
+<li><strong>Data Architecture</strong>: PostgreSQL 16.15 (Azure Flexible Server <code>sigmajan-server</code> in production + Local Docker <code>pgvector/pgvector:pg16</code> on <code>127.0.0.1</code>, 28 Connection Pool Ceiling)</li>
 </ul>
 <hr />
 <h2 id="4-revision-history">4. Revision History</h2>
@@ -102,6 +116,11 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td style="text-align: left;">5.7.11</td>
+<td style="text-align: left;">11/16/2026</td>
+<td style="text-align: left;">Deployed Releases v5.7.0 through v5.7.11 (ea0cf23): Sovereign Peter 3-command recovery, 8-index Workforce anti-duplicate &amp; Tax-ID HMAC gates, 3-API Google Cloud integration, dedicated campaigns module, Live Microsoft 365 Walkthrough Calendar (1-hour DFW travel buffers), Workforce/Login Bot Shield, Self-Pixel Lock, Color-Coded Outbox Delivery Board &amp; Graph Bounce Scanner, Live Azure Customers 22-column parity (Apple Creek Frisco ACC-#0002 &amp; New Generation Learning Center ACC-#0003 + 34 daycare visit notes), and silent TESTING Telegram guard (61/61 Rack 14 + 85/85 SOC 2). Approved by Humberto Dominguez, CEO.</td>
+</tr>
 <tr>
 <td style="text-align: left;">5.4.2</td>
 <td style="text-align: left;">10/14/2026</td>

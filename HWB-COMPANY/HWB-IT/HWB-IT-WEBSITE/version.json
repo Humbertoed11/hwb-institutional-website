@@ -1,7 +1,7 @@
 {
-  "version": "v5.7.10",
-  "commit": "f566a00",
-  "build_date": "2026-11-16 08:50 PM",
-  "build_tag": "v5.7.10-f566a00",
+  "version": "v5.7.11",
+  "commit": "ea0cf23",
+  "build_date": "2026-11-16 09:11 PM",
+  "build_tag": "v5.7.11-ea0cf23",
   "environment": "LOCAL_DEV"
 }

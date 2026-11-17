@@ -7,7 +7,7 @@
     <!-- 0.0 DOCUMENT CONTROL -->
     <div class="sop-meta">
         <div class="meta-unit"><span class="meta-label">Document ID</span><span class="meta-val">HWB-IT-BOOK-001</span></div>
-        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">17.0.0</span></div>
+        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">18.0.0</span></div>
         <div class="meta-unit"><span class="meta-label">Status</span><span class="meta-val" style="color: #16a34a;">● APPROVED</span></div>
         <div class="meta-unit"><span class="meta-label">Clause</span><span class="meta-val">7.1.6 (Organizational Knowledge)</span></div>
     </div>
@@ -23,11 +23,11 @@
             <tbody>
                 <tr><td><strong>Document Title</strong></td><td><strong>Building HWB Cleaning with George: An Operator's Manual for Cleaning Services, Marketing Automation, and Systems Architecture</strong></td></tr>
                 <tr><td><strong>Document ID</strong></td><td>HWB-IT-BOOK-001</td></tr>
-                <tr><td><strong>Version</strong></td><td>17.0.0</td></tr>
+                <tr><td><strong>Version</strong></td><td>18.0.0</td></tr>
                 <tr><td><strong>Status</strong></td><td>APPROVED</td></tr>
                 <tr><td><strong>Author</strong></td><td>George (Systems Architect)</td></tr>
                 <tr><td><strong>Approved By</strong></td><td>Humberto Dominguez, CEO</td></tr>
-                <tr><td><strong>Date</strong></td><td>10/29/2026</td></tr>
+                <tr><td><strong>Date</strong></td><td>11/16/2026</td></tr>
                 <tr><td><strong>Department</strong></td><td>IT (Information Technology)</td></tr>
             </tbody>
         </table>
@@ -454,6 +454,29 @@
         </ul>
         </p>
 
+        <h2>Chapter 25: Live Microsoft 365 Walkthrough Scheduling, Workforce &amp; Bot Shields, Color-Coded Outbox Delivery, and Live Azure Client Account Parity (<code>BUG-173</code>–<code>BUG-191</code> / Migrations <code>053</code>–<code>057</code> / Releases <code>v5.7.0</code>–<code>v5.7.11</code>)</h2>
+        <p><strong>25.1 Sovereign Recovery, Workforce Anti-Duplicate Indexes &amp; Dedicated Campaign Permissions (<code>BUG-173</code>–<code>BUG-185</code> / Migrations <code>053</code>–<code>054</code>):</strong><br>
+        Between November 11 and November 16, 2026, CEO Humberto Dominguez and George hardened workstation reliability, workforce onboarding, and sales training safety:
+        <ul>
+            <li><strong>Two-Tier Disaster Recovery &amp; 8-Index Workforce Anti-Duplicate Gate (<code>v5.7.0</code>):</strong> Migrated hourly PostgreSQL 16.15 backups to native Linux <code>ext4</code> (<code>scripts/hwb_hourly_backup.sh</code>), consolidated <code>checkpoint</code>, <code>rollback</code>, and <code>verify</code> into <code>scripts/peter_sentinel.py v2.0.0</code>, purged all <code>22</code> test leads on Live Azure, enforced Dual-Stage 7-day / 14-day onboarding link expiration with Zero-Data Lock Screens (<code>SEC-004</code>–<code>SEC-005</code>), required a 9-digit business EIN on 1099 onboarding (<code>SEC-003</code>), and added 8 partial <code>UNIQUE</code> phone, email, and salted Tax-ID HMAC indexes (<code>ssn_hmac</code> / <code>ein_hmac</code>) blocking duplicate workforce records and simultaneous W-2 / 1099 enrollment (<code>BUG-182</code>).</li>
+            <li><strong>3-API Google Cloud Activation &amp; Dedicated <code>campaigns</code> Module (<code>v5.7.3</code> &amp; <code>BUG-185</code>):</strong> Activated live Google Analytics 4, Search Console, and Google Places API (14,400-second cache shield) on Azure, and introduced the dedicated <strong><code>Email Campaigns (Send &amp; Remove)</code> (<code>campaigns</code>)</strong> module in <code>ROLE_MODULE_PRESETS</code> (disabled by default for <code>Sales</code>, <code>Operator</code>, <code>Estimator</code>, <code>Technician</code>, and <code>Custom</code>) with strict <code>owner_id</code> isolation across all 16 <code>/api/v1/marketing/...</code> endpoints.</li>
+        </ul>
+        </p>
+
+        <p><strong>25.2 Live Microsoft 365 Walkthrough Calendar &amp; Public Form / Login Bot Shield (<code>BUG-186</code>–<code>BUG-187</code> / Migration <code>055</code> / <code>v5.7.5</code>):</strong>
+        <ul>
+            <li><strong>6-Pillar Enterprise Walkthrough &amp; Site Visit Calendar (<code>BUG-186</code>):</strong> Built <code>core/services/calendar_service.py</code> querying Microsoft Exchange <code>/calendar/getSchedule</code> (`60s` cache, Central Time) without exposing private meeting titles, enforcing <code>45-minute</code> walkthroughs plus <code>60-minute</code> (<code>1-hour</code>) DFW travel buffers (<code>Mon–Fri, 9:00 AM – 4:00 PM CT</code>), corridor route hints (<code>Nearby Route</code>), and full Outlook <code>POST</code> / <code>PATCH</code> / <code>DELETE</code> sync across all 5 scheduling screens (<code>#modal-walkthrough-calendar</code>, <code>980px</code>).</li>
+            <li><strong>Workforce &amp; Quote Bot Shield, North American Phone Gate &amp; Rack 9 Metrics (<code>BUG-187</code>):</strong> Wired <code>evaluate_bot_defense()</code> and <code>@rate_limit</code> across <code>/api/v1/workforce/subcontractor</code>, <code>/api/v1/workforce/apply</code>, and signed <code>/update-quote-details</code>; added <code>is_valid_nanp_phone()</code> rejecting invalid <code>0xx</code>/<code>1xx</code>/<code>N11</code> US area codes while raising <code>maxlength="20"</code> so <code>+1</code> mobile autofills format cleanly into <code>(###)-###-####</code>; classified automated login attempts (<code>LOGIN_BOT_BLOCKED</code>); unified Cloudflare <code>CF-Connecting-IP</code> rate limiting; and added Rack 9 <code>24h / 30d</code> Form &amp; Login Bot counters with 1-click CSV export.</li>
+        </ul>
+        </p>
+
+        <p><strong>25.3 Self-Pixel Lock, Color-Coded Outbox Delivery Board, Live Azure Client Account Parity &amp; Silent Test Telegram Guard (<code>BUG-188</code>–<code>BUG-191</code> / Migrations <code>056</code>–<code>057</code> / <code>v5.7.6</code>–<code>v5.7.11</code>):</strong>
+        <ul>
+            <li><strong>Inaugural Campaign Readiness &amp; Color-Coded In-Place Outbox Delivery Board (<code>BUG-188</code>–<code>BUG-189</code> / <code>v5.7.6</code>–<code>v5.7.9</code>):</strong> Locked <code>track_email_open()</code> and <code>track_email_click()</code> to require <code>sent_at IS NOT NULL</code> and ignore <code>/admin/</code> previews, stripped tracking <code>&lt;img&gt;</code> tags inside admin preview panes, wired <code>campaign_mode=True</code> (<code>Humberto Dominguez — HWB Cleaning Services</code> + RFC 8058 One-Click <code>List-Unsubscribe</code>), updated Campaign <code>CMP-20261110-A25E</code> with the 10-second <code>2027 operating budget</code> copy, preserved submitter button values in <code>sigma_button_lock.js</code>, and deployed a zero-reload Color-Coded Outbox Delivery Board (<code>Emerald Green</code> = Sent, <code>Mint/Teal</code> = Opened/Clicked, <code>Orange</code> = Returned/Bounced via <code>sync_campaign_bounces_from_graph()</code>, <code>Red</code> = Failed with Retry, <code>Purple</code> = Blocked, <code>Gray</code> = Rejected) scoped strictly to campaign rows (<code>po.campaign_id IS NOT NULL</code>).</li>
+            <li><strong>Live Azure <code>"Customers"</code> Schema Parity, Promoted Daycare Accounts, 34 Visit Notes &amp; Silent Test Telegram Guard (<code>BUG-190</code>–<code>BUG-191</code> / <code>v5.7.10</code>–<code>v5.7.11</code>):</strong> Added Migration <code>057</code> and <code>_ensure_customers_enterprise_columns()</code> aligning <code>umbrella_name</code>, <code>is_dnc</code>, and all <code>20</code> Client Account lifecycle/billing/COI columns on Live Azure <code>"Customers"</code>, carried over <code>facility_type</code>, <code>industry</code>, <code>cleanable_sqft</code>, and linked <code>"Contacts"</code> rows in <code>api_lead_promote()</code>, fixed the <code>19</code>-placeholder SQL insert in <code>add_account()</code>, promoted <strong>Apple Creek Frisco</strong> (<code>ACC-#0002</code>) and <strong>New Generation Learning Center</strong> (<code>ACC-#0003</code>) to Active Client Accounts on Live Azure, synced all <code>34 / 34</code> in-person <code>[CALENDAR VISIT]</code> daycare notes, and added <code>_is_testing_mode()</code> across all 5 Telegram senders so automated test runs never send live phone alerts—certified by <code>61/61</code> Rack 14 tests and <code>85/85</code> SOC 2 checks.</li>
+        </ul>
+        </p>
+
         <hr />
         <p style="font-style: italic; text-align: center;">Note: This manual is the official technical guide for HWB Cleaning developer-operators. 100% Alignment verified.</p>
     </div>
@@ -581,6 +604,12 @@
                     <td style="text-align: left;">10/29/2026</td>
                     <td style="text-align: left;">George (Systems Architect) &amp; George Bytes</td>
                     <td style="text-align: left;">Added Chapter 24: The 9-Pillar Enterprise Lead Notes &amp; Touchpoint Engine, The 24/7 Enterprise AI Employee Architecture, and Multi-Campus Charter/Umbrella Governance (BUG-161–BUG-163). Documented Dual-Layer Standing Facility Briefs &amp; Pinned Activity Streams across 4 surfaces with 1-click inline edit, JSONB revision restore, Smart Field Extractor, and Sister-Location Umbrella Broadcast (BUG-161 / test_39); 0ms Note &amp; Lead Deletion UI Persistence Fix (BUG-162); the 24/7 Enterprise AI Employee Engine (core/ai_employee/engine.py) with 5 PostgreSQL governance tables, 1-tap Change-Set Rollback Ledger, FinOps Circuit Breaker ($0.50/day, $15.00/mo), and Citation Firewall (BUG-163); and the ResponsiveEd 110-campus unification (#CS-7), DTK Facility Services incumbent discovery, and Dual-Layer Tracked TPIA/RFP Outbox #332 dispatch to publicinformation@responsiveed.com (BCC: mrondinella@hwbcleaning.com). Approved by Humberto Dominguez, CEO.</td>
+                </tr>
+                <tr>
+                    <td style="text-align: left;">18.0.0</td>
+                    <td style="text-align: left;">11/16/2026</td>
+                    <td style="text-align: left;">George (Systems Architect) &amp; George Bytes</td>
+                    <td style="text-align: left;">Added Chapter 25: Live Microsoft 365 Walkthrough Scheduling, Workforce &amp; Bot Shields, Color-Coded Outbox Delivery, and Live Azure Client Account Parity (BUG-173–BUG-191 / Migrations 053–057 / Releases v5.7.0–v5.7.11). Documented Peter 3-command recovery &amp; 8-index Workforce anti-duplicate / Tax-ID HMAC gates, 3-API Google Cloud activation, dedicated Email Campaigns (campaigns) module &amp; Sales owner_id isolation, 6-Pillar Microsoft 365 Walkthrough Calendar with 1-hour DFW travel buffers across 5 surfaces, Workforce/Quote/Login Bot Shield with North American [2-9] phone validation &amp; Rack 9 24h/30d counters, Self-Pixel Lock, zero-reload Color-Coded Outbox Delivery Board &amp; Graph Bounce Scanner, Live Azure Customers 22-column schema parity (Apple Creek Frisco ACC-#0002 &amp; New Generation Learning Center ACC-#0003 + 34 daycare visit notes), and silent TESTING Telegram guard, certified by 61/61 Rack 14 tests and 85/85 SOC 2 checks. Approved by Humberto Dominguez, CEO.</td>
                 </tr>
             </tbody>
         </table>
