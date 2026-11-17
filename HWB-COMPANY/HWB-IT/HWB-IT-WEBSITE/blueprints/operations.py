@@ -2349,10 +2349,8 @@ def add_account():
     conn = get_db(current_app.config['DATABASE_URL'])
     try:
         with conn.cursor() as cur:
-            cur.execute('''
-                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS address_line_2 VARCHAR(100);
-                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS website TEXT;
-            ''')
+            from blueprints.crm_api import _ensure_customers_enterprise_columns
+            _ensure_customers_enterprise_columns(cur)
             data = request.form
 
             sqf = clean_sqft(data.get('sqf'))
@@ -2446,7 +2444,7 @@ def add_account():
                         traffic_cycle, quote_number, frequency, notes, status, assigned_rep_id,
                         umbrella_name
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Active', %s, %s) RETURNING customer_id
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Active', %s, %s) RETURNING customer_id
                 ''', (company_name, data.get('contact_person_name'), 
                       cleaned_email, 
                       cleaned_phone, 

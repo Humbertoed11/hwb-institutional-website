@@ -688,14 +688,7 @@ def api_account_hub(id):
                     termination_date = None
                     termination_reason = None
 
-                cur.execute('''
-                    ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS address_line_2 VARCHAR(100);
-                    ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS website TEXT;
-                    ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_preferred_date VARCHAR(20);
-                    ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_preferred_time VARCHAR(32);
-                    ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_event_id VARCHAR(255);
-                    ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_conductor_email VARCHAR(160);
-                ''')
+                _ensure_customers_enterprise_columns(cur)
                 raw_acc_addr = resolve('company_address', current_acc.get('company_address'))
                 raw_acc_line2 = resolve('address_line_2', current_acc.get('address_line_2'))
                 acc_addr_1, acc_addr_2 = split_address_lines(raw_acc_addr, raw_acc_line2)
@@ -1227,11 +1220,67 @@ def _build_lead_stage_milestones(lead_row: dict, stage_history: list) -> dict:
 
 
 _LEAD_NOTES_COLUMNS_ENSURED = False
+_CUSTOMERS_COLUMNS_ENSURED = False
+
+
+def _ensure_customers_enterprise_columns(cur) -> None:
+    """Ensures Customers has umbrella_name and full Client Account lifecycle/billing/COI columns (runs once per worker)."""
+    global _CUSTOMERS_COLUMNS_ENSURED
+    if _CUSTOMERS_COLUMNS_ENSURED:
+        return
+    cur.execute('''
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS umbrella_name VARCHAR(100);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS is_dnc BOOLEAN DEFAULT FALSE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS cleaning_delivery_model VARCHAR(50) DEFAULT 'DIRECT_W2';
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Active';
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS address_line_2 VARCHAR(100);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS website TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS facility_type TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS industry TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS sqf INTEGER DEFAULT 0;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS traffic_cycle TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS annual_revenue DOUBLE PRECISION DEFAULT 0.0;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS assigned_rep_id INTEGER;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS notes TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS billing_address TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_period TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS frequency TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS quote_number TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS payment_terms TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS start_date DATE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS start_time TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS cleanable_sqft INTEGER DEFAULT 0;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS monthly_billing_rate NUMERIC(10,2) DEFAULT 0.00;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS overtime_billing_rate NUMERIC(10,2) DEFAULT 0.00;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS accounts_payable_email VARCHAR(150);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS accounts_payable_phone VARCHAR(50);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS tax_exempt BOOLEAN DEFAULT FALSE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS tax_exempt_number VARCHAR(100);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_start_date DATE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_expiration_date DATE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS escalation_clause_pct NUMERIC(5,2) DEFAULT 0.00;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS coi_expiration_date DATE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS coi_liability_limit VARCHAR(100) DEFAULT '$1,000,000 / $2,000,000';
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS additional_insured_verified BOOLEAN DEFAULT TRUE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS sb9_fingerprint_required BOOLEAN DEFAULT FALSE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS consumables_agreement VARCHAR(100) DEFAULT 'Contractor Provides All Consumables';
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS closet_access_instructions TEXT;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS target_quality_level VARCHAR(100) DEFAULT 'Level 2: Ordinary Tidiness (APPA Standard)';
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS termination_date DATE;
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS termination_reason VARCHAR(255);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS service_shift_window VARCHAR(100) DEFAULT 'Evening Shift (6:00 PM – 11:00 PM)';
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_preferred_date VARCHAR(20);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_preferred_time VARCHAR(32);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_event_id VARCHAR(255);
+        ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_conductor_email VARCHAR(160);
+    ''')
+    _CUSTOMERS_COLUMNS_ENSURED = True
 
 
 def _ensure_lead_notes_enterprise_columns(cur) -> None:
     """Ensures GlobalActivities and Leads have the 9-Pillar Enterprise Notes & Mandatory Follow-Up Task columns (runs once per worker)."""
     global _LEAD_NOTES_COLUMNS_ENSURED
+    _ensure_customers_enterprise_columns(cur)
     if _LEAD_NOTES_COLUMNS_ENSURED:
         return
     cur.execute('''
@@ -3433,6 +3482,8 @@ def api_lead_promote(id):
             actor_id = getattr(current_user, 'id', None)
 
             try:
+                _ensure_customers_enterprise_columns(cur)
+                _ensure_lead_notes_enterprise_columns(cur)
                 lead_phone_digits = extract_phone_digits(lead['phone'] or '')
                 lead_email = clean_email(lead['email'] or '') or (lead['email'] or '').strip()
                 lead_company = (lead['center_name'] or '').strip()
@@ -3462,8 +3513,9 @@ def api_lead_promote(id):
                     ''', (lead_company,))
                     existing_cust = cur.fetchone()
 
-                _ensure_lead_notes_enterprise_columns(cur)
                 lead_notes_val = (lead.get('notes') or '').strip() or None
+                lead_facility_type = (lead.get('facility_type') or '').strip() or None
+                lead_industry = (lead.get('industry') or '').strip() or None
                 if existing_cust:
                     new_acc_id = existing_cust['customer_id'] if isinstance(existing_cust, dict) else existing_cust[0]
                     cur.execute('''
@@ -3478,38 +3530,52 @@ def api_lead_promote(id):
                             zip = COALESCE(NULLIF(%s, ''), zip),
                             website = COALESCE(NULLIF(%s, ''), website),
                             sqf = CASE WHEN %s > 0 THEN %s ELSE sqf END,
+                            cleanable_sqft = CASE WHEN COALESCE(cleanable_sqft, 0) > 0 THEN cleanable_sqft ELSE %s END,
                             traffic_cycle = COALESCE(NULLIF(%s, ''), traffic_cycle),
                             annual_revenue = CASE WHEN %s > 0 THEN %s ELSE annual_revenue END,
                             status = 'Active',
                             assigned_rep_id = COALESCE(%s, assigned_rep_id),
                             umbrella_name = COALESCE(NULLIF(%s, ''), umbrella_name),
+                            facility_type = COALESCE(NULLIF(%s, ''), facility_type),
+                            industry = COALESCE(NULLIF(%s, ''), industry),
                             notes = COALESCE(NULLIF(%s, ''), notes)
                         WHERE customer_id = %s;
                     ''', (
                         contact_name, lead_email, lead['phone'], lead['address'],
                         lead.get('address_line_2'), lead['city'], clean_state(lead.get('state'), default='TX'), lead['zipcode'],
                         lead.get('website'),
-                        eff_sqf, eff_sqf, eff_traffic,
+                        eff_sqf, eff_sqf, eff_sqf, eff_traffic,
                         eff_rev, eff_rev,
-                        rep_id, lead.get('umbrella_name'), lead_notes_val, new_acc_id
+                        rep_id, lead.get('umbrella_name'), lead_facility_type, lead_industry, lead_notes_val, new_acc_id
                     ))
                     is_dup_cust = True
                 else:
                     cur.execute('''
-                        INSERT INTO "Customers" (company_name, contact_person_name, email, phone, company_address, address_line_2, city, state, zip, website, sqf, traffic_cycle, annual_revenue, status, assigned_rep_id, umbrella_name, cleaning_delivery_model, notes)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Active', %s, %s, %s, %s) RETURNING customer_id
+                        INSERT INTO "Customers" (
+                            company_name, contact_person_name, email, phone, company_address, address_line_2,
+                            city, state, zip, website, sqf, cleanable_sqft, traffic_cycle, annual_revenue,
+                            status, assigned_rep_id, umbrella_name, cleaning_delivery_model,
+                            facility_type, industry, notes
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Active', %s, %s, %s, %s, %s, %s)
+                        RETURNING customer_id
                     ''', (
                         lead['center_name'], contact_name, lead['email'], lead['phone'],
                         lead['address'] or 'PENDING_ENTRY', lead.get('address_line_2'),
                         lead['city'], clean_state(lead.get('state'), default='TX'), lead['zipcode'],
-                        lead.get('website'), eff_sqf, eff_traffic,
+                        lead.get('website'), eff_sqf, eff_sqf, eff_traffic,
                         eff_rev, rep_id, lead.get('umbrella_name'),
                         lead.get('cleaning_delivery_model') or 'DIRECT_W2',
-                        lead_notes_val
+                        lead_facility_type, lead_industry, lead_notes_val
                     ))
                     res_row = cur.fetchone()
                     new_acc_id = res_row['customer_id'] if isinstance(res_row, dict) else res_row[0]
                     is_dup_cust = False
+
+                cur.execute(
+                    'UPDATE "Contacts" SET account_id = %s WHERE lead_id = %s AND account_id IS NULL;',
+                    (new_acc_id, id)
+                )
                 
                 old_lead_status = lead.get('status') or 'Walkthrough Completed'
                 cur.execute('''
@@ -3566,6 +3632,7 @@ def api_lead_promote(id):
                 })
             except Exception as db_e:
                 conn.rollback()
+                current_app.logger.error(f"[LEAD_PROMOTE] Failed upgrading Lead #{id}: {db_e}")
                 return jsonify({'status': 'error', 'message': f"Database Error: {str(db_e)}"}), 500
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500

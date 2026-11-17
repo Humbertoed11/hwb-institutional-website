@@ -8351,6 +8351,139 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
             conn.commit()
             conn.close()
 
+    def test_62_lead_promote_customers_parity_and_add_account_bug_190(self):
+        """
+        BUG-190: Certifies Customers schema parity (Migration 057: umbrella_name +
+        20 Client Account lifecycle/billing/COI columns), Lead-to-Client-Account
+        upgrade via POST /api/v1/leads/<id>/promote (carrying over umbrella_name,
+        facility_type, industry, cleanable_sqft, and linked Contacts), Account
+        activities/PATCH endpoints, and 19-column manual add_account INSERT.
+        """
+        import psycopg2
+        from database.schema_engine import apply_migration_057_customers_schema_parity
+
+        db_url = os.environ.get(
+            "DATABASE_URL", "postgresql://hwbdev:hwbpassword@db:5432/hwb_dev_db"
+        )
+        conn = psycopg2.connect(db_url)
+        lead_id = None
+        promoted_cust_id = None
+        manual_cust_id = None
+        auth_client = app.test_client()
+        with auth_client.session_transaction() as sess:
+            sess["_user_id"] = "1"
+            sess["_fresh"] = True
+        try:
+            apply_migration_057_customers_schema_parity(conn)
+
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO "Leads" (
+                        center_name, director, decision_maker, email, phone,
+                        address, city, state, zipcode, sqf, estimated_annual_value,
+                        facility_type, industry, umbrella_name, status, is_commercial, is_converted
+                    )
+                    VALUES (
+                        'Rack14 Upgrade Test Campus', 'Karen Test', 'Tammie Test',
+                        'upgrade-bug190@acfrisco-test.org', '(972)-555-0190',
+                        '7797 STONEBROOK PKWY', 'Frisco', 'TX', '75034 1002',
+                        8000, 11520.0, 'Child Care Center', 'Child Care',
+                        'Apple Creek Schools', 'New', TRUE, FALSE
+                    )
+                    RETURNING id;
+                    """
+                )
+                lead_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    INSERT INTO "Contacts" (lead_id, full_name, role, email, phone)
+                    VALUES (%s, 'Karen Test', 'Campus Director', 'upgrade-bug190@acfrisco-test.org', '(972)-555-0190');
+                    """,
+                    (lead_id,),
+                )
+            conn.commit()
+
+            r_prom = auth_client.post(f"/api/v1/leads/{lead_id}/promote")
+            prom_json = r_prom.get_json()
+            r_prom.close()
+            self.assertEqual(r_prom.status_code, 200, f"Lead promote failed: {prom_json}")
+            self.assertEqual(prom_json["status"], "success")
+            promoted_cust_id = int(prom_json["customer_id"])
+
+            r_acc = auth_client.get(f"/api/v1/accounts/{promoted_cust_id}")
+            acc_json = r_acc.get_json()
+            r_acc.close()
+            self.assertEqual(r_acc.status_code, 200)
+            self.assertEqual(acc_json["account"]["umbrella_name"], "Apple Creek Schools")
+            self.assertEqual(acc_json["account"]["facility_type"], "Child Care Center")
+            self.assertEqual(acc_json["account"]["industry"], "Child Care")
+            self.assertEqual(int(acc_json["account"]["cleanable_sqft"]), 8000)
+            self.assertEqual(len(acc_json["contacts"]), 1)
+
+            r_act = auth_client.get(f"/api/v1/activities/Account/{promoted_cust_id}")
+            act_json = r_act.get_json()
+            r_act.close()
+            self.assertEqual(r_act.status_code, 200, f"Account activities failed: {act_json}")
+            self.assertEqual(act_json["umbrella_name"], "Apple Creek Schools")
+
+            r_patch = auth_client.patch(
+                f"/api/v1/accounts/{promoted_cust_id}",
+                json={"monthly_billing_rate": 960.0, "umbrella_name": "Apple Creek Schools"},
+            )
+            self.assertEqual(r_patch.status_code, 200, r_patch.get_data(as_text=True))
+            r_patch.close()
+
+            r_add = auth_client.post(
+                "/admin/add-account",
+                data={
+                    "company_name": "Rack14 Manual Add Client BUG190",
+                    "contact_person_name": "Manual Contact",
+                    "email": "manual-bug190@acfrisco-test.org",
+                    "phone": "(972)-555-0191",
+                    "company_address": "100 Main St",
+                    "city": "Frisco",
+                    "state": "TX",
+                    "zip": "75034",
+                    "sqf": "5000",
+                    "annual_revenue": "9000",
+                    "umbrella_name": "Manual Umbrella Group",
+                },
+            )
+            r_add.close()
+            self.assertIn(r_add.status_code, (302, 303))
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT customer_id, umbrella_name FROM "Customers" WHERE email = %s;',
+                    ("manual-bug190@acfrisco-test.org",),
+                )
+                mrow = cur.fetchone()
+                self.assertIsNotNone(mrow)
+                manual_cust_id = int(mrow[0])
+                self.assertEqual(mrow[1], "Manual Umbrella Group")
+        finally:
+            conn.rollback()
+            with conn.cursor() as cur:
+                for cid in (promoted_cust_id, manual_cust_id):
+                    if cid:
+                        cur.execute('DELETE FROM "Services" WHERE customer_id = %s;', (cid,))
+                        cur.execute('DELETE FROM "Contacts" WHERE account_id = %s;', (cid,))
+                        cur.execute(
+                            'DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = %s;',
+                            ("Account", cid),
+                        )
+                        cur.execute('DELETE FROM "Customers" WHERE customer_id = %s;', (cid,))
+                if lead_id:
+                    cur.execute('DELETE FROM "Contacts" WHERE lead_id = %s;', (lead_id,))
+                    cur.execute('DELETE FROM "LeadStageHistory" WHERE lead_id = %s;', (lead_id,))
+                    cur.execute(
+                        'DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = %s;',
+                        ("Lead", lead_id),
+                    )
+                    cur.execute('DELETE FROM "Leads" WHERE id = %s;', (lead_id,))
+            conn.commit()
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

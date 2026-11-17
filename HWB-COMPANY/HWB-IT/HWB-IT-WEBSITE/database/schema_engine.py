@@ -323,12 +323,34 @@ def apply_system_migrations(conn: Any, db_url: Optional[str] = None) -> None:
                 WHERE id IN (1001049, 1000754, 1000577, 1000586, 1001036, 1000274, 1000130, 1000535, 1001026, 1000089, 1004659, 1004660, 1004661)
                    OR (owner_id IS NULL AND last_contacted_by ILIKE '%Mirna%');
 
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS umbrella_name VARCHAR(100);
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS is_dnc BOOLEAN DEFAULT FALSE;
                 ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS cleaning_delivery_model VARCHAR(50) DEFAULT 'DIRECT_W2';
                 ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Active';
                 ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS address_line_2 VARCHAR(100);
                 ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS website TEXT;
                 ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS facility_type TEXT;
                 ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS industry TEXT;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS cleanable_sqft INTEGER DEFAULT 0;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS monthly_billing_rate NUMERIC(10,2) DEFAULT 0.00;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS overtime_billing_rate NUMERIC(10,2) DEFAULT 0.00;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS accounts_payable_email VARCHAR(150);
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS accounts_payable_phone VARCHAR(50);
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS tax_exempt BOOLEAN DEFAULT FALSE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS tax_exempt_number VARCHAR(100);
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_start_date DATE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_expiration_date DATE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS escalation_clause_pct NUMERIC(5,2) DEFAULT 0.00;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS coi_expiration_date DATE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS coi_liability_limit VARCHAR(100) DEFAULT '$1,000,000 / $2,000,000';
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS additional_insured_verified BOOLEAN DEFAULT TRUE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS sb9_fingerprint_required BOOLEAN DEFAULT FALSE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS consumables_agreement VARCHAR(100) DEFAULT 'Contractor Provides All Consumables';
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS closet_access_instructions TEXT;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS target_quality_level VARCHAR(100) DEFAULT 'Level 2: Ordinary Tidiness (APPA Standard)';
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS termination_date DATE;
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS termination_reason VARCHAR(255);
+                ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS service_shift_window VARCHAR(100) DEFAULT 'Evening Shift (6:00 PM – 11:00 PM)';
 
                 -- BUG-156: Normalize drifted state values ('tx', '', 'texas', 'tejas' -> 'TX') and enforce via trigger
                 UPDATE "Leads"
@@ -1425,6 +1447,39 @@ def apply_system_migrations(conn: Any, db_url: Optional[str] = None) -> None:
                 except Exception as m056_err:
                     conn.rollback()
                     print(f"[MIGRATION ERROR] 056 failed and rolled back cleanly: {m056_err}", flush=True)
+
+            # Migration 057: BUG-190 Customers Table Full Column Parity (umbrella_name + Lifecycle/Billing/COI Suite)
+            if "057_customers_schema_parity_bug_190" not in applied:
+                print("[MIGRATION] Applying 057_customers_schema_parity_bug_190...", flush=True)
+                try:
+                    apply_migration_057_customers_schema_parity(conn)
+                    cur.execute("""
+                        INSERT INTO "schema_migrations" (version, description)
+                        VALUES (
+                            '057_customers_schema_parity_bug_190',
+                            'Add missing umbrella_name, is_dnc, and 20 Client Account lifecycle/billing/COI columns to Customers on Azure Production (BUG-190)'
+                        )
+                        ON CONFLICT (version) DO NOTHING;
+                    """)
+                    conn.commit()
+                    applied.add("057_customers_schema_parity_bug_190")
+                    print("[MIGRATION] 057_customers_schema_parity_bug_190 successfully applied and recorded.", flush=True)
+                except Exception as m057_err:
+                    conn.rollback()
+                    print(f"[MIGRATION ERROR] 057 failed and rolled back cleanly: {m057_err}", flush=True)
+
+                if target_db_url and "sigmajan-server" in target_db_url and "/sigmajan-db" in target_db_url:
+                    try:
+                        import psycopg2
+                        adb_url = target_db_url.replace("/sigmajan-db", "/sigmajan-adb")
+                        adb_conn = psycopg2.connect(adb_url, connect_timeout=5)
+                        try:
+                            apply_migration_057_customers_schema_parity(adb_conn)
+                            print("[MIGRATION] 057 synchronized to sibling Azure database sigmajan-adb.", flush=True)
+                        finally:
+                            adb_conn.close()
+                    except Exception as adb_err:
+                        print(f"[MIGRATION NOTICE] Sibling sigmajan-adb 057 sync skipped: {adb_err}", flush=True)
 
             # Continuous Neural Scar & Vector Parity Gate (Local + Azure sigmajan-db / sigmajan-adb)
             try:
@@ -4055,6 +4110,66 @@ def apply_migration_056_fix_unsent_campaign_self_opens(conn: Any) -> dict[str, i
     conn.commit()
     print(f"[MIGRATION 056] Summary: {summary}", flush=True)
     return summary
+
+
+def apply_migration_057_customers_schema_parity(conn: Any) -> None:
+    """
+    Guarantees 1:1 column parity on Customers across Local Docker and Live Azure
+    so Lead-to-Client-Account upgrades, Account edits, and Account notes never hit
+    missing umbrella_name or account lifecycle columns (BUG-190).
+    """
+    ddl_statements = [
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS umbrella_name VARCHAR(100);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS is_dnc BOOLEAN DEFAULT FALSE;',
+        "ALTER TABLE \"Customers\" ADD COLUMN IF NOT EXISTS cleaning_delivery_model VARCHAR(50) DEFAULT 'DIRECT_W2';",
+        "ALTER TABLE \"Customers\" ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Active';",
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS address_line_2 VARCHAR(100);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS website TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS facility_type TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS industry TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS sqf INTEGER DEFAULT 0;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS traffic_cycle TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS annual_revenue DOUBLE PRECISION DEFAULT 0.0;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS assigned_rep_id INTEGER;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS notes TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS billing_address TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_period TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS frequency TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS quote_number TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS payment_terms TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS start_date DATE;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS start_time TEXT;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS cleanable_sqft INTEGER DEFAULT 0;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS monthly_billing_rate NUMERIC(10,2) DEFAULT 0.00;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS overtime_billing_rate NUMERIC(10,2) DEFAULT 0.00;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS accounts_payable_email VARCHAR(150);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS accounts_payable_phone VARCHAR(50);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS tax_exempt BOOLEAN DEFAULT FALSE;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS tax_exempt_number VARCHAR(100);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_start_date DATE;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS contract_expiration_date DATE;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS escalation_clause_pct NUMERIC(5,2) DEFAULT 0.00;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS coi_expiration_date DATE;',
+        "ALTER TABLE \"Customers\" ADD COLUMN IF NOT EXISTS coi_liability_limit VARCHAR(100) DEFAULT '$1,000,000 / $2,000,000';",
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS additional_insured_verified BOOLEAN DEFAULT TRUE;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS sb9_fingerprint_required BOOLEAN DEFAULT FALSE;',
+        "ALTER TABLE \"Customers\" ADD COLUMN IF NOT EXISTS consumables_agreement VARCHAR(100) DEFAULT 'Contractor Provides All Consumables';",
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS closet_access_instructions TEXT;',
+        "ALTER TABLE \"Customers\" ADD COLUMN IF NOT EXISTS target_quality_level VARCHAR(100) DEFAULT 'Level 2: Ordinary Tidiness (APPA Standard)';",
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS termination_date DATE;',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS termination_reason VARCHAR(255);',
+        "ALTER TABLE \"Customers\" ADD COLUMN IF NOT EXISTS service_shift_window VARCHAR(100) DEFAULT 'Evening Shift (6:00 PM – 11:00 PM)';",
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_preferred_date VARCHAR(20);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_preferred_time VARCHAR(32);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_event_id VARCHAR(255);',
+        'ALTER TABLE "Customers" ADD COLUMN IF NOT EXISTS visit_conductor_email VARCHAR(160);',
+        'CREATE INDEX IF NOT EXISTS idx_customers_status ON "Customers" (status);',
+        'CREATE INDEX IF NOT EXISTS idx_customers_delivery_model ON "Customers" (cleaning_delivery_model);',
+    ]
+    with conn.cursor() as cur:
+        for stmt in ddl_statements:
+            cur.execute(stmt)
+    conn.commit()
 
 
 def _deterministic_scar_embedding(text: str) -> list:
