@@ -1512,17 +1512,64 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
                 self.assertEqual(l1["status"], "Engaged")
                 self.assertEqual(l1["priority_level"], "High")
 
-            # Step 4: Lead #1 clicks the calendar booking link
+            # Step 4: Lead #1 clicks the calendar link (2-step scanner-proof flow + native booking)
             r_click = self.client.get(f"/api/v1/marketing/track/click/{tok_1}")
             self.assertIn(r_click.status_code, (301, 302))
+            self.assertIn(f"/book/{tok_1}", r_click.headers.get("Location", ""))
+
+            # Raw GET alone (like a corporate security link scanner) must NOT falsely book a walkthrough
+            with conn.cursor() as cur:
+                cur.execute('SELECT walkthroughs_booked FROM "MarketingCampaigns" WHERE id = %s;', (camp_id,))
+                self.assertEqual(cur.fetchone()["walkthroughs_booked"], 0)
+
+            # Real browser confirm beacon marks ENGAGED without falsely incrementing walkthroughs_booked
+            r_conf = self.client.post(
+                f"/api/v1/marketing/track/click/{tok_1}/confirm",
+                json={"visible": True, "webdriver": False},
+            )
+            self.assertEqual(r_conf.status_code, 200)
+            with conn.cursor() as cur:
+                cur.execute('SELECT status FROM "Leads" WHERE id = %s;', (lead_ids[0],))
+                self.assertEqual(cur.fetchone()["status"], "Engaged")
+                cur.execute('SELECT opened_count, walkthroughs_booked FROM "MarketingCampaigns" WHERE id = %s;', (camp_id,))
+                mc_after_click = cur.fetchone()
+                self.assertEqual(mc_after_click["opened_count"], 1)
+                self.assertEqual(mc_after_click["walkthroughs_booked"], 0)
+
+            # Lead #1 picks an open slot on HWB's branded booking screen -> walkthroughs_booked = 1 & Qualified
+            r_slots = self.client.get(f"/api/v1/public/walkthrough-slots/{tok_1}")
+            self.assertEqual(r_slots.status_code, 200)
+            slots_data = r_slots.get_json()
+            picked_date, picked_time = None, None
+            for d_obj in slots_data.get("days", []):
+                for s_obj in d_obj.get("slots", []):
+                    if s_obj.get("available"):
+                        picked_date = d_obj["date"]
+                        picked_time = s_obj["time_12h"]
+                        break
+                if picked_date:
+                    break
+            self.assertIsNotNone(picked_date)
+            r_book = self.client.post(
+                f"/api/v1/public/walkthrough-book/{tok_1}",
+                json={
+                    "preferred_date": picked_date,
+                    "preferred_time": picked_time,
+                    "facility_name": f"Lifecycle Test Facility 1 ({uid})",
+                    "contact_name": "Director 1",
+                    "contact_email": lead_emails[0],
+                    "contact_phone": "214-555-0101",
+                },
+            )
+            self.assertEqual(r_book.status_code, 200, r_book.get_data(as_text=True))
 
             with conn.cursor() as cur:
                 cur.execute('SELECT status FROM "Leads" WHERE id = %s;', (lead_ids[0],))
                 self.assertEqual(cur.fetchone()["status"], "Qualified")
                 cur.execute('SELECT opened_count, walkthroughs_booked FROM "MarketingCampaigns" WHERE id = %s;', (camp_id,))
-                mc_after_click = cur.fetchone()
-                self.assertEqual(mc_after_click["opened_count"], 1)
-                self.assertEqual(mc_after_click["walkthroughs_booked"], 1)
+                mc_after_book = cur.fetchone()
+                self.assertEqual(mc_after_book["opened_count"], 1)
+                self.assertEqual(mc_after_book["walkthroughs_booked"], 1)
 
             # Step 5: Lead #2 clicks 1-click Unsubscribe
             tok_2 = recips[lead_ids[1]]["tracking_token"]
@@ -8484,6 +8531,265 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
                         ("Lead", lead_id),
                     )
                     cur.execute('DELETE FROM "Leads" WHERE id = %s;', (lead_id,))
+            conn.commit()
+            conn.close()
+
+    def test_63_branded_walkthrough_booking_and_campaign_inbox_monitor(self):
+        """
+        Certifies:
+          1. Corporate mail security link/pixel scanners (SafeLinks, Mimecast, HEAD, webdriver)
+             never trigger false opens, false clicks, false Qualified status, or false walkthroughs_booked.
+          2. Legacy bookings.cloud.microsoft links in already-sent emails redirect cleanly to /book/<token>.
+          3. HWB-branded 2-tap /book/<token> screen renders pre-filled Director & facility details with
+             100% <label for="..."> bindings, zero pre-checked boxes, and books/reschedules accurately.
+          4. Unified Microsoft 365 Campaign Inbox Monitor (sync_campaign_bounces_from_graph) accurately
+             processes Human Replies, Staff-Change Auto-Replies, Opt-Out Replies, and Opt-Out Suppression
+             with strict message-ID deduplication.
+        """
+        import uuid
+        from bs4 import BeautifulSoup
+        from unittest.mock import patch, MagicMock
+        from blueprints.crm_api import sync_campaign_bounces_from_graph
+
+        uid = uuid.uuid4().hex[:6]
+        lead_ids = []
+        emails = [
+            f"book.dir.{uid}@testdaycare.org",
+            f"reply.dir.{uid}@testdaycare.org",
+            f"turnover.dir.{uid}@testdaycare.org",
+            f"optout.dir.{uid}@testdaycare.org",
+        ]
+        camp_id = None
+
+        conn = get_db(self.db_url)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    '''
+                    INSERT INTO "MarketingCampaigns" (
+                        campaign_code, name, target_sector, status, total_targets, sent_count
+                    ) VALUES (%s, %s, 'Licensed Childcare', 'Active', 4, 4)
+                    RETURNING id;
+                    ''',
+                    (f"CMP-B192-{uid.upper()}", f"Booking & Inbox Test {uid}"),
+                )
+                camp_id = int(cur.fetchone()[0])
+
+                tokens = []
+                for idx, em in enumerate(emails, start=1):
+                    cur.execute(
+                        '''
+                        INSERT INTO "Leads" (
+                            center_name, director, decision_maker, email, phone, address, city, state,
+                            sqf, status, is_commercial, campaign_ready, is_dnc
+                        ) VALUES (%s, %s, %s, %s, %s, '1050 Gee Rd', 'Prosper', 'TX', 12000, 'In Campaign', TRUE, TRUE, FALSE)
+                        RETURNING id;
+                        ''',
+                        (f"Test School {idx} ({uid})", f"Julie Director{idx}", f"Julie Director{idx}", em, f"972-555-014{idx}"),
+                    )
+                    lid = int(cur.fetchone()[0])
+                    lead_ids.append(lid)
+                    tok = f"tok{idx}_{uid}_{uuid.uuid4().hex[:12]}"
+                    tokens.append(tok)
+                    cur.execute(
+                        '''
+                        INSERT INTO "CampaignRecipients" (
+                            campaign_id, lead_id, recipient_email, recipient_name, facility_name,
+                            city, status, tracking_token, sent_at
+                        ) VALUES (%s, %s, %s, %s, %s, 'Prosper', 'SENT', %s, CURRENT_TIMESTAMP - INTERVAL '10 minutes');
+                        ''',
+                        (camp_id, lid, em, f"Julie Director{idx}", f"Test School {idx} ({uid})", tok),
+                    )
+            conn.commit()
+
+            tok_book = tokens[0]
+
+            # 1. Corporate mail scanner hits (SafeLinks, Mimecast, HEAD, webdriver) must NOT record opens/clicks
+            r_scan_open = self.client.get(
+                f"/api/v1/marketing/track/open/{tok_book}.gif",
+                headers={"User-Agent": "Mozilla/5.0 (SafeLinks; Mimecast LinkCheck)"},
+            )
+            self.assertEqual(r_scan_open.status_code, 200)
+            r_scan_open.close()
+
+            r_head_open = self.client.head(f"/api/v1/marketing/track/open/{tok_book}.gif")
+            self.assertEqual(r_head_open.status_code, 200)
+            r_head_open.close()
+
+            r_legacy_click = self.client.get(
+                f"/api/v1/marketing/track/click/{tok_book}?dest=https%3A%2F%2Fbookings.cloud.microsoft%2Fbook%2FFacilityWalkthroughquote%40NETORGFT3163094.onmicrosoft.com%2F",
+                headers={"User-Agent": "Proofpoint URL Defense"},
+            )
+            self.assertIn(r_legacy_click.status_code, (301, 302))
+            self.assertEqual(r_legacy_click.headers.get("Location"), f"/book/{tok_book}")
+
+            r_bot_confirm = self.client.post(
+                f"/api/v1/marketing/track/click/{tok_book}/confirm",
+                json={"visible": True, "webdriver": True},
+            )
+            self.assertEqual(r_bot_confirm.status_code, 200)
+            self.assertEqual(r_bot_confirm.get_json().get("status"), "ignored")
+
+            with conn.cursor() as cur:
+                cur.execute('SELECT open_count, click_count, status FROM "CampaignRecipients" WHERE tracking_token = %s;', (tok_book,))
+                cr_check = cur.fetchone()
+                self.assertEqual(int(cr_check[0] or 0), 0)
+                self.assertEqual(int(cr_check[1] or 0), 0)
+                self.assertEqual(cr_check[2], "SENT")
+
+            # 2. HWB-branded /book/<token> renders pre-filled & ADA-clean
+            r_page = self.client.get(f"/book/{tok_book}")
+            self.assertEqual(r_page.status_code, 200)
+            html_txt = r_page.get_data(as_text=True)
+            self.assertIn(f"Test School 1 ({uid})", html_txt)
+            self.assertIn("Julie Director1", html_txt)
+            self.assertIn(emails[0], html_txt)
+            self.assertIn("15-Minute On-Site Visit", html_txt)
+            self.assertNotIn("45-Minute On-Site Visit", html_txt)
+            soup = BeautifulSoup(html_txt, "html.parser")
+            self.assertIsNone(soup.find(id="bk-facility-name"), "Pre-filled token form must lock CRM details (no edit input)")
+            self.assertIsNone(soup.find(id="bk-contact-email"), "Pre-filled token form must lock CRM email (no edit input)")
+            self.assertIsNotNone(soup.find(id="bk-visit-notes"), "Notes textarea must remain available")
+            form = soup.find("form", id="hwb-walkthrough-book-form")
+            self.assertIsNotNone(form)
+            for inp in form.find_all(["input", "select", "textarea"]):
+                if inp.get("type") == "hidden":
+                    continue
+                inp_id = inp.get("id")
+                self.assertTrue(bool(inp_id), f"Missing id on {inp}")
+                self.assertIsNotNone(form.find("label", attrs={"for": inp_id}), f"Missing label for {inp_id}")
+                if inp.get("type") == "checkbox":
+                    self.assertFalse(inp.has_attr("checked"), "Consent checkbox must not be pre-checked")
+
+            # 3. Real human click confirm -> Engaged (0 walkthroughs_booked), then real slot booking -> walkthroughs_booked = 1
+            r_human_conf = self.client.post(
+                f"/api/v1/marketing/track/click/{tok_book}/confirm",
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"},
+                json={"visible": True, "webdriver": False},
+            )
+            self.assertEqual(r_human_conf.status_code, 200)
+            self.assertTrue(r_human_conf.get_json().get("recorded"))
+
+            r_slots = self.client.get(f"/api/v1/public/walkthrough-slots/{tok_book}")
+            self.assertEqual(r_slots.status_code, 200)
+            s_days = r_slots.get_json().get("days", [])
+            open_slot = None
+            for dy in s_days:
+                for sl in dy.get("slots", []):
+                    if sl.get("available"):
+                        open_slot = (dy["date"], sl["time_12h"])
+                        break
+                if open_slot:
+                    break
+            self.assertIsNotNone(open_slot)
+
+            r_book = self.client.post(
+                f"/api/v1/public/walkthrough-book/{tok_book}",
+                json={
+                    "preferred_date": open_slot[0],
+                    "preferred_time": open_slot[1],
+                    "facility_name": "Attempted Tamper School Name",
+                    "contact_email": "tamper@evil.org",
+                    "visit_notes": "Ring front buzzer",
+                },
+            )
+            self.assertEqual(r_book.status_code, 200, r_book.get_data(as_text=True))
+            self.assertEqual(r_book.get_json()["status"], "success")
+            self.assertEqual(r_book.get_json()["facility_name"], f"Test School 1 ({uid})")
+            self.assertEqual(r_book.get_json()["contact_email"], emails[0])
+
+            from blueprints.public import _build_walkthrough_receipt_html
+            rcpt_html = _build_walkthrough_receipt_html(
+                facility_name=f"Test School 1 ({uid})",
+                contact_name="Julie Director1",
+                friendly_date="Wednesday, November 18, 2026",
+                pref_time=open_slot[1],
+                loc_text="1050 Gee Rd, Prosper, TX 75078",
+                visit_notes="Ring front buzzer",
+                reschedule_url=f"http://localhost:5000/book/{tok_book}",
+            )
+            self.assertIn("15-Minute Walkthrough Confirmed", rcpt_html)
+            self.assertIn("photo ID", rcpt_html)
+            self.assertIn("Need Another Time? Reschedule Here", rcpt_html)
+            self.assertNotIn("Cleanable SF", rcpt_html)
+
+            with conn.cursor() as cur:
+                cur.execute('SELECT walkthroughs_booked FROM "MarketingCampaigns" WHERE id = %s;', (camp_id,))
+                self.assertEqual(int(cur.fetchone()[0]), 1)
+                cur.execute('SELECT status, preferred_date, preferred_time FROM "Leads" WHERE id = %s;', (lead_ids[0],))
+                l_booked = cur.fetchone()
+                self.assertEqual(l_booked[0], "Qualified")
+                self.assertEqual(l_booked[1], open_slot[0])
+
+            # 4. Test Unified Microsoft 365 Campaign Inbox Monitor (Replies, Turnover Auto-Reply, Opt-Out)
+            mock_msgs = [
+                {
+                    "id": f"msg-reply-{uid}",
+                    "internetMessageId": f"<reply-{uid}@testdaycare.org>",
+                    "receivedDateTime": "2099-01-01T15:00:00Z",
+                    "subject": "Re: 2027 operating budget: what is cleaning costing your team?",
+                    "from": {"emailAddress": {"name": "Julie Director2", "address": emails[1]}},
+                    "bodyPreview": "Hi Humberto, yes let's meet Thursday afternoon to walk our classrooms.",
+                },
+                {
+                    "id": f"msg-turn-{uid}",
+                    "internetMessageId": f"<turn-{uid}@testdaycare.org>",
+                    "receivedDateTime": "2099-01-01T15:01:00Z",
+                    "subject": "Automatic reply: 2027 operating budget: what is cleaning costing your team?",
+                    "from": {"emailAddress": {"name": "Old Director", "address": emails[2]}},
+                    "bodyPreview": f"Ms. Rebecca is no longer with our location. Please contact newdir.{uid}@testdaycare.org or call 972-555-0199.",
+                },
+                {
+                    "id": f"msg-optout-{uid}",
+                    "internetMessageId": f"<optout-{uid}@testdaycare.org>",
+                    "receivedDateTime": "2099-01-01T15:02:00Z",
+                    "subject": "Re: 2027 operating budget: what is cleaning costing your team?",
+                    "from": {"emailAddress": {"name": "Julie Director4", "address": emails[3]}},
+                    "bodyPreview": "Please unsubscribe and remove me from your mailing list.",
+                },
+            ]
+
+            mock_msal_inst = MagicMock()
+            mock_msal_inst.acquire_token_for_client.return_value = {"access_token": "mock-tok"}
+            mock_get_resp = MagicMock()
+            mock_get_resp.status_code = 200
+            mock_get_resp.json.return_value = {"value": mock_msgs}
+
+            with patch("msal.ConfidentialClientApplication", return_value=mock_msal_inst), \
+                 patch("requests.get", return_value=mock_get_resp):
+                sync_res = sync_campaign_bounces_from_graph(conn, force=True)
+                self.assertEqual(sync_res["replied_count"], 1)
+                self.assertEqual(sync_res["auto_reply_count"], 1)
+                self.assertEqual(sync_res["unsubscribed_count"], 1)
+
+                # Re-running with identical inbox messages must be 100% idempotent (0 duplicate processing)
+                sync_res_2 = sync_campaign_bounces_from_graph(conn, force=True)
+                self.assertEqual(sync_res_2["replied_count"], 0)
+                self.assertEqual(sync_res_2["auto_reply_count"], 0)
+                self.assertEqual(sync_res_2["unsubscribed_count"], 0)
+
+            with conn.cursor() as cur:
+                cur.execute('SELECT status, priority_level FROM "Leads" WHERE id = %s;', (lead_ids[1],))
+                r_l = cur.fetchone()
+                self.assertEqual(r_l[0], "Engaged")
+                self.assertEqual(r_l[1], "Critical")
+
+                cur.execute('SELECT status, email_hygiene_status FROM "Leads" WHERE id = %s;', (lead_ids[3],))
+                u_l = cur.fetchone()
+                self.assertEqual(u_l[0], "Unsubscribed")
+                self.assertEqual(u_l[1], "DO_NOT_EMAIL")
+        finally:
+            conn.rollback()
+            with conn.cursor() as cur:
+                if camp_id:
+                    cur.execute('DELETE FROM "CampaignRecipients" WHERE campaign_id = %s;', (camp_id,))
+                    cur.execute('DELETE FROM "MarketingCampaigns" WHERE id = %s;', (camp_id,))
+                if emails:
+                    cur.execute('DELETE FROM "EmailSuppressionList" WHERE email_lower = ANY(%s);', (emails,))
+                if lead_ids:
+                    cur.execute('DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = ANY(%s);', ("Lead", lead_ids))
+                    cur.execute('DELETE FROM "LeadStageHistory" WHERE lead_id = ANY(%s);', (lead_ids,))
+                    cur.execute('DELETE FROM "Leads" WHERE id = ANY(%s);', (lead_ids,))
             conn.commit()
             conn.close()
 

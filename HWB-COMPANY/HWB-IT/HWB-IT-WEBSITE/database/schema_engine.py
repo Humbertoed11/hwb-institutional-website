@@ -1481,6 +1481,26 @@ def apply_system_migrations(conn: Any, db_url: Optional[str] = None) -> None:
                     except Exception as adb_err:
                         print(f"[MIGRATION NOTICE] Sibling sigmajan-adb 057 sync skipped: {adb_err}", flush=True)
 
+            # Migration 058: BUG-192 Reset Automated Mail-Scanner False Clicks & Refresh Pending Outbox Booking Links
+            if "058_reset_scanner_false_clicks_and_outbox_urls_bug_192" not in applied:
+                print("[MIGRATION] Applying 058_reset_scanner_false_clicks_and_outbox_urls_bug_192...", flush=True)
+                try:
+                    apply_migration_058_reset_scanner_false_clicks(conn)
+                    cur.execute("""
+                        INSERT INTO "schema_migrations" (version, description)
+                        VALUES (
+                            '058_reset_scanner_false_clicks_and_outbox_urls_bug_192',
+                            'Reset sub-45s corporate mail-scanner false clicks (0 opens, 0 booked dates), refresh PENDING Outbox booking links to /book/<token>, and recalculate true walkthroughs_booked (BUG-192)'
+                        )
+                        ON CONFLICT (version) DO NOTHING;
+                    """)
+                    conn.commit()
+                    applied.add("058_reset_scanner_false_clicks_and_outbox_urls_bug_192")
+                    print("[MIGRATION] 058_reset_scanner_false_clicks_and_outbox_urls_bug_192 successfully applied and recorded.", flush=True)
+                except Exception as m058_err:
+                    conn.rollback()
+                    print(f"[MIGRATION ERROR] 058 failed and rolled back cleanly: {m058_err}", flush=True)
+
             # Continuous Neural Scar & Vector Parity Gate (Local + Azure sigmajan-db / sigmajan-adb)
             try:
                 ensure_sigma_knowledge_scars_parity(conn)
@@ -4109,6 +4129,117 @@ def apply_migration_056_fix_unsent_campaign_self_opens(conn: Any) -> dict[str, i
         ''')
     conn.commit()
     print(f"[MIGRATION 056] Summary: {summary}", flush=True)
+    return summary
+
+
+def apply_migration_058_reset_scanner_false_clicks(conn: Any) -> dict:
+    """
+    Cleans up automated corporate mail-scanner link pre-scans (<45s after send with 0 image opens
+    and 0 scheduled walkthrough dates), updates queued PENDING Outbox drafts to /book/<token>,
+    and recalculates true opened_count and walkthroughs_booked on MarketingCampaigns (BUG-192).
+    """
+    import urllib.parse
+    with conn.cursor() as cur:
+        cur.execute('''
+            UPDATE "CampaignRecipients" cr
+            SET click_count = 0,
+                clicked_at = NULL,
+                status = 'SENT',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE cr.sent_at IS NOT NULL
+              AND cr.clicked_at IS NOT NULL
+              AND COALESCE(cr.click_count, 0) > 0
+              AND COALESCE(cr.open_count, 0) = 0
+              AND cr.status = 'ENGAGED'
+              AND (cr.clicked_at - cr.sent_at) < INTERVAL '45 seconds'
+              AND NOT EXISTS (
+                  SELECT 1 FROM "Leads" l
+                  WHERE l.id = cr.lead_id
+                    AND (
+                        NULLIF(TRIM(COALESCE(l.preferred_date, '')), '') IS NOT NULL
+                        OR NULLIF(TRIM(COALESCE(l.walkthrough_event_id, '')), '') IS NOT NULL
+                    )
+              )
+            RETURNING cr.lead_id, cr.campaign_id;
+        ''')
+        reset_rows = cur.fetchall()
+        affected_lead_ids = [int(r[0]) for r in reset_rows if r and r[0] is not None]
+
+        if affected_lead_ids:
+            cur.execute('''
+                UPDATE "Leads"
+                SET status = 'In Campaign',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ANY(%s)
+                  AND status = 'Qualified'
+                  AND NULLIF(TRIM(COALESCE(preferred_date, '')), '') IS NULL
+                  AND NULLIF(TRIM(COALESCE(walkthrough_event_id, '')), '') IS NULL;
+            ''', (affected_lead_ids,))
+            cur.execute('''
+                DELETE FROM "GlobalActivities"
+                WHERE parent_type = 'Lead'
+                  AND parent_id = ANY(%s)
+                  AND (
+                      description LIKE 'Customer clicked walkthrough booking link in marketing email%%'
+                      OR description LIKE 'Lead status promoted to ''Qualified'' (Customer clicked walkthrough calendar link%%'
+                  );
+            ''', (affected_lead_ids,))
+
+        cur.execute('''
+            SELECT id, tracking_token, body
+            FROM "PendingOutbox"
+            WHERE status = 'PENDING'
+              AND tracking_token IS NOT NULL
+              AND body ILIKE '%%bookings.cloud.microsoft%%';
+        ''')
+        outbox_updated = 0
+        for po_id, tok, body_str in cur.fetchall():
+            if not tok or not body_str:
+                continue
+            new_dest = urllib.parse.quote_plus(f"https://www.hwbcleaning.com/book/{tok}")
+            import re as _re
+            new_body = _re.sub(
+                r'(/api/v1/marketing/track/click/' + _re.escape(str(tok)) + r'\?dest=)[^"\'\s>]+',
+                r'\g<1>' + new_dest,
+                body_str,
+            )
+            if new_body != body_str:
+                cur.execute('UPDATE "PendingOutbox" SET body = %s WHERE id = %s;', (new_body, po_id))
+                outbox_updated += 1
+
+        cur.execute('''
+            UPDATE "MarketingCampaigns" mc
+            SET opened_count = (
+                    SELECT COUNT(*) FROM "CampaignRecipients" cr
+                    WHERE cr.campaign_id = mc.id
+                      AND cr.sent_at IS NOT NULL
+                      AND (
+                          COALESCE(cr.open_count, 0) > 0
+                          OR COALESCE(cr.click_count, 0) > 0
+                          OR cr.status IN ('OPENED', 'ENGAGED', 'WALKTHROUGH_BOOKED', 'REPLIED')
+                      )
+                ),
+                walkthroughs_booked = (
+                    SELECT COUNT(*) FROM "CampaignRecipients" cr
+                    WHERE cr.campaign_id = mc.id
+                      AND cr.sent_at IS NOT NULL
+                      AND (
+                          cr.status = 'WALKTHROUGH_BOOKED'
+                          OR EXISTS (
+                              SELECT 1 FROM "Leads" l
+                              WHERE l.id = cr.lead_id
+                                AND (
+                                    NULLIF(TRIM(COALESCE(l.preferred_date, '')), '') IS NOT NULL
+                                    OR NULLIF(TRIM(COALESCE(l.walkthrough_event_id, '')), '') IS NOT NULL
+                                )
+                          )
+                      )
+                ),
+                updated_at = CURRENT_TIMESTAMP;
+        ''')
+    conn.commit()
+    summary = {'scanner_clicks_reset': len(reset_rows), 'pending_outbox_refreshed': outbox_updated}
+    print(f"[MIGRATION 058] Summary: {summary}", flush=True)
     return summary
 
 

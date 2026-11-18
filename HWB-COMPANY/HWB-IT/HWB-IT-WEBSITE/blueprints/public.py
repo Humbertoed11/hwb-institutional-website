@@ -4454,3 +4454,616 @@ def pwa_manifest():
     return send_from_directory(current_app.static_folder, 'manifest.json', mimetype='application/json')
 
 
+def _resolve_booking_token_context(conn, tracking_token: str = None) -> dict:
+    """Resolves pre-filled facility and Director context from a campaign tracking_token."""
+    ctx = {
+        'tracking_token': (tracking_token or '').strip(),
+        'recipient_id': None,
+        'campaign_id': None,
+        'lead_id': None,
+        'facility_name': '',
+        'contact_name': '',
+        'contact_email': '',
+        'contact_phone': '',
+        'address': '',
+        'city': '',
+        'state': 'TX',
+        'zipcode': '',
+        'sqf': 0,
+        'preferred_date': '',
+        'preferred_time': '',
+        'walkthrough_event_id': '',
+        'walkthrough_conductor_email': '',
+        'conductor_name': 'Humberto Dominguez',
+    }
+    tok = (tracking_token or '').strip()
+    if tok.upper().startswith('TEST-'):
+        ctx['facility_name'] = 'Primrose School of Windsong Ranch (Test Preview)'
+        ctx['contact_name'] = 'Humberto Dominguez'
+        ctx['contact_email'] = 'humbertoed@gmail.com'
+        ctx['contact_phone'] = '(214) 586-0257'
+        ctx['address'] = '1050 Gee Rd'
+        ctx['city'] = 'Prosper'
+        ctx['state'] = 'TX'
+        ctx['zipcode'] = '75078'
+        ctx['sqf'] = 15200
+        return ctx
+    if not tok or not conn:
+        return ctx
+
+    with conn.cursor() as cur:
+        cur.execute('''
+            SELECT cr.id AS recipient_id, cr.campaign_id, cr.lead_id, cr.recipient_email,
+                   cr.recipient_name, cr.facility_name, cr.city AS cr_city, cr.sqf AS cr_sqf,
+                   l.center_name, l.director, l.decision_maker, l.email AS lead_email,
+                   l.phone AS lead_phone, l.address, l.city AS lead_city, l.state, l.zipcode,
+                   l.sqf AS lead_sqf, l.preferred_date, l.preferred_time,
+                   l.walkthrough_event_id, l.walkthrough_conductor_email
+            FROM "CampaignRecipients" cr
+            LEFT JOIN "Leads" l ON cr.lead_id = l.id
+            WHERE cr.tracking_token = %s
+            LIMIT 1;
+        ''', (tok,))
+        row = cur.fetchone()
+        if row:
+            r_dict = dict(row) if hasattr(row, 'keys') else {}
+            ctx['recipient_id'] = r_dict.get('recipient_id')
+            ctx['campaign_id'] = r_dict.get('campaign_id')
+            ctx['lead_id'] = r_dict.get('lead_id')
+            ctx['facility_name'] = (r_dict.get('center_name') or r_dict.get('facility_name') or '').strip()
+            raw_contact = (r_dict.get('decision_maker') or r_dict.get('director') or r_dict.get('recipient_name') or '').strip()
+            if raw_contact.lower() in ('facility director', 'director', 'owner', 'none', 'unknown', '--'):
+                raw_contact = ''
+            ctx['contact_name'] = raw_contact
+            ctx['contact_email'] = (r_dict.get('recipient_email') or r_dict.get('lead_email') or '').strip()
+            ctx['contact_phone'] = (r_dict.get('lead_phone') or '').strip()
+            ctx['address'] = (r_dict.get('address') or '').strip()
+            ctx['city'] = (r_dict.get('lead_city') or r_dict.get('cr_city') or '').strip()
+            ctx['state'] = (r_dict.get('state') or 'TX').strip() or 'TX'
+            ctx['zipcode'] = (r_dict.get('zipcode') or '').strip()
+            ctx['sqf'] = int(r_dict.get('lead_sqf') or r_dict.get('cr_sqf') or 0)
+            ctx['preferred_date'] = str(r_dict.get('preferred_date') or '').strip()[:10]
+            ctx['preferred_time'] = str(r_dict.get('preferred_time') or '').strip()
+            ctx['walkthrough_event_id'] = str(r_dict.get('walkthrough_event_id') or '').strip()
+            ctx['walkthrough_conductor_email'] = str(r_dict.get('walkthrough_conductor_email') or '').strip()
+            return ctx
+
+        cur.execute('''
+            SELECT po.recipient, po.recipient_id, po.campaign_id,
+                   l.id AS lead_id, l.center_name, l.director, l.decision_maker,
+                   l.phone, l.address, l.city, l.state, l.zipcode, l.sqf,
+                   l.preferred_date, l.preferred_time, l.walkthrough_event_id, l.walkthrough_conductor_email
+            FROM "PendingOutbox" po
+            LEFT JOIN "Leads" l ON po.recipient_id = l.id
+            WHERE po.tracking_token = %s
+            LIMIT 1;
+        ''', (tok,))
+        po_row = cur.fetchone()
+        if po_row:
+            p_dict = dict(po_row) if hasattr(po_row, 'keys') else {}
+            ctx['campaign_id'] = p_dict.get('campaign_id')
+            ctx['lead_id'] = p_dict.get('lead_id') or p_dict.get('recipient_id')
+            ctx['facility_name'] = (p_dict.get('center_name') or '').strip()
+            ctx['contact_name'] = (p_dict.get('decision_maker') or p_dict.get('director') or '').strip()
+            ctx['contact_email'] = (p_dict.get('recipient') or '').strip()
+            ctx['contact_phone'] = (p_dict.get('phone') or '').strip()
+            ctx['address'] = (p_dict.get('address') or '').strip()
+            ctx['city'] = (p_dict.get('city') or '').strip()
+            ctx['state'] = (p_dict.get('state') or 'TX').strip() or 'TX'
+            ctx['zipcode'] = (p_dict.get('zipcode') or '').strip()
+            ctx['sqf'] = int(p_dict.get('sqf') or 0)
+            ctx['preferred_date'] = str(p_dict.get('preferred_date') or '').strip()[:10]
+            ctx['preferred_time'] = str(p_dict.get('preferred_time') or '').strip()
+            ctx['walkthrough_event_id'] = str(p_dict.get('walkthrough_event_id') or '').strip()
+            ctx['walkthrough_conductor_email'] = str(p_dict.get('walkthrough_conductor_email') or '').strip()
+    return ctx
+
+
+@public_bp.route('/book/<tracking_token>', methods=['GET'], endpoint='book_walkthrough_token')
+@public_bp.route('/book', methods=['GET'], endpoint='book_walkthrough_direct')
+def book_walkthrough(tracking_token: str = None):
+    """HWB-branded 2-tap commercial walkthrough scheduler backed by live Outlook availability."""
+    from flask import make_response
+    conn = None
+    ctx = {
+        'tracking_token': (tracking_token or '').strip(),
+        'facility_name': '',
+        'contact_name': '',
+        'contact_email': '',
+        'contact_phone': '',
+        'address': '',
+        'city': '',
+        'state': 'TX',
+        'zipcode': '',
+        'sqf': 0,
+        'preferred_date': '',
+        'preferred_time': '',
+        'conductor_name': 'Humberto Dominguez',
+    }
+    try:
+        conn = get_db(current_app.config.get('DATABASE_URL'))
+        ctx = _resolve_booking_token_context(conn, tracking_token=tracking_token)
+    except Exception as exc:
+        current_app.logger.warning(f"[BOOK_WALKTHROUGH] Context lookup warning: {exc}")
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    resp = make_response(render_template('book_walkthrough.html', booking_ctx=ctx))
+    resp.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    return resp
+
+
+@public_bp.route('/api/v1/public/walkthrough-slots/<tracking_token>', methods=['GET'])
+@public_bp.route('/api/v1/public/walkthrough-slots', methods=['GET'])
+@rate_limit(limit=30, period_seconds=60, scope="public_walkthrough_slots")
+def api_public_walkthrough_slots(tracking_token: str = None):
+    """Returns privacy-safe 5-weekday walkthrough slots with 1-hour DFW travel buffer."""
+    from core.services.calendar_service import get_walkthrough_availability
+    start_date_str = (request.args.get('start_date') or '').strip()[:10] or None
+    conn = None
+    try:
+        conn = get_db(current_app.config.get('DATABASE_URL'))
+        ctx = _resolve_booking_token_context(conn, tracking_token=tracking_token)
+        target_city = (request.args.get('city') or ctx.get('city') or '').strip()
+        payload = get_walkthrough_availability(
+            conn=conn,
+            start_date_str=start_date_str,
+            days_count=5,
+            conductor='Humberto Dominguez',
+            target_city=target_city,
+            exclude_lead_id=ctx.get('lead_id'),
+        )
+        # Strip internal calendar_source detail for public privacy hygiene
+        public_days = []
+        for d in payload.get('days', []):
+            public_days.append({
+                'date': d.get('date'),
+                'weekday_short': d.get('weekday_short'),
+                'month_day': d.get('month_day'),
+                'open_count': d.get('open_count'),
+                'route_match_city': d.get('route_match_city'),
+                'slots': [
+                    {
+                        'time_12h': s.get('time_12h'),
+                        'end_12h': s.get('end_12h'),
+                        'available': bool(s.get('available')),
+                        'route_match': bool(s.get('route_match')),
+                        'label': 'Nearby Route' if s.get('route_match') else ('Open' if s.get('available') else 'Unavailable'),
+                    }
+                    for s in d.get('slots', [])
+                ],
+            })
+        return jsonify({
+            'status': 'success',
+            'bookable_window': payload.get('bookable_window', 'Mon–Fri, 9:00 AM – 4:00 PM CT'),
+            'duration_minutes': 15,
+            'prev_start_date': payload.get('prev_start_date'),
+            'next_start_date': payload.get('next_start_date'),
+            'can_go_prev': bool(payload.get('can_go_prev')),
+            'days': public_days,
+        }), 200
+    except Exception as exc:
+        current_app.logger.error(f"[PUBLIC_SLOTS_ERROR] {exc}")
+        return jsonify({'status': 'error', 'message': 'Unable to load calendar availability right now. Please call (214) 586-0257.'}), 500
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def _build_walkthrough_receipt_html(
+    facility_name: str,
+    contact_name: str,
+    friendly_date: str,
+    pref_time: str,
+    loc_text: str,
+    visit_notes: str = '',
+    reschedule_url: str = '',
+    was_reschedule: bool = False,
+) -> str:
+    """Renders a clean, client-facing HWB walkthrough confirmation receipt email."""
+    import html as _html
+    parts = (contact_name or '').replace(',', ' ').split()
+    first_name = parts[0] if parts else 'there'
+    if first_name.lower().rstrip('.') in ('mr', 'mrs', 'ms', 'miss', 'dr') and len(parts) > 1:
+        first_name = parts[1]
+
+    safe_fac = _html.escape(facility_name or 'your facility')
+    safe_first = _html.escape(first_name)
+    safe_date = _html.escape(friendly_date)
+    safe_time = _html.escape(pref_time)
+    safe_loc = _html.escape(loc_text)
+    safe_notes = _html.escape(visit_notes) if (visit_notes or '').strip() else ''
+    heading_txt = 'Walkthrough Time Updated' if was_reschedule else '15-Minute Walkthrough Confirmed'
+
+    notes_row = (
+        f'<tr><td style="padding: 8px 0; color: #64748b; font-weight: 600; vertical-align: top;">Check-In Notes:</td>'
+        f'<td style="padding: 8px 0; color: #0f172a;">{safe_notes}</td></tr>'
+        if safe_notes
+        else ''
+    )
+    resched_block = (
+        f'<div style="margin-top: 22px;">'
+        f'<a href="{_html.escape(reschedule_url)}" style="display: inline-block; background: #ffffff; color: #1d4ed8; '
+        f'border: 1.5px solid #93c5fd; padding: 9px 18px; border-radius: 6px; font-weight: 700; font-size: 14px; text-decoration: none;">'
+        f'Need Another Time? Reschedule Here</a></div>'
+        if reschedule_url
+        else ''
+    )
+
+    return f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 28px 32px; color: #1e293b;">
+        <div style="border-bottom: 2px solid #0f172a; padding-bottom: 14px; margin-bottom: 20px;">
+            <div style="font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em;">HWB CLEANING SERVICES LLC</div>
+            <div style="font-size: 12px; color: #64748b; margin-top: 2px;">Commercial &amp; Childcare Facility Cleaning · (214) 586-0257 · www.hwbcleaning.com</div>
+        </div>
+
+        <div style="display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; margin-bottom: 12px;">
+            {heading_txt}
+        </div>
+
+        <p style="font-size: 15px; line-height: 1.6; margin: 0 0 14px 0;">Hi {safe_first},</p>
+        <p style="font-size: 15px; line-height: 1.6; margin: 0 0 18px 0;">
+            Thank you for scheduling a brief, no-obligation walkthrough for <strong>{safe_fac}</strong>. A calendar invitation has been sent separately, and your appointment details are confirmed below:
+        </p>
+
+        <table role="presentation" style="width: 100%; border-collapse: collapse; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; font-size: 14px;">
+            <tbody>
+                <tr>
+                    <td style="padding: 10px 14px; color: #64748b; font-weight: 600; width: 155px; border-bottom: 1px solid #e2e8f0;">Date &amp; Time:</td>
+                    <td style="padding: 10px 14px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">{safe_date} at {safe_time} CT (15 Minutes)</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px 14px; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">Location:</td>
+                    <td style="padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">{safe_fac}<br /><span style="color: #475569; font-size: 13px;">{safe_loc}</span></td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px 14px; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; vertical-align: top;">Front-Desk Check-In:</td>
+                    <td style="padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">
+                        <strong>Humberto Dominguez</strong> (Owner &amp; Operator)<br />
+                        <span style="color: #475569; font-size: 13px;">Will check in at the front desk with photo ID · Direct: (214) 586-0257</span>
+                    </td>
+                </tr>
+                {notes_row}
+            </tbody>
+        </table>
+
+        {resched_block}
+
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 22px 0 0 0;">
+            Looking forward to meeting briefly and preparing a clear written backup quote for your files.<br /><br />
+            Sincerely,<br />
+            <strong>Humberto Dominguez</strong><br />
+            Owner &amp; Operator | HWB Cleaning Services LLC<br />
+            (214) 586-0257 | sales@hwbcleaning.com
+        </p>
+    </div>
+    """
+
+
+@public_bp.route('/api/v1/public/walkthrough-book/<tracking_token>', methods=['POST'])
+@public_bp.route('/api/v1/public/walkthrough-book', methods=['POST'])
+@rate_limit(limit=10, period_seconds=60, scope="public_walkthrough_book")
+def api_public_walkthrough_book(tracking_token: str = None):
+    """
+    Confirms an on-site walkthrough slot, writes directly to Microsoft Outlook Calendar
+    with a 1-hour DFW travel buffer, updates Leads & CampaignRecipients, and increments walkthroughs_booked.
+    """
+    import hashlib
+    import uuid
+    from core.services.calendar_service import check_walkthrough_slot_conflict
+    from core.services.notification_service import _is_testing_mode
+    from blueprints.crm_api import (
+        _sync_facility_outlook_invite,
+        _format_time_12h_label,
+        sync_campaign_telemetry_counts,
+    )
+
+    data = request.get_json(silent=True) or {}
+    # Honeypot bot check
+    if (data.get('website_url_hp') or '').strip():
+        return jsonify({'status': 'success', 'message': 'Appointment received.'}), 200
+
+    pref_date = str(data.get('preferred_date') or '').strip()[:10]
+    raw_time = str(data.get('preferred_time') or '').strip()
+    pref_time = _format_time_12h_label(raw_time) if raw_time else ''
+    if not pref_date or not pref_time:
+        return jsonify({'status': 'error', 'message': 'Please select an available date and time slot.'}), 400
+
+    conn = None
+    try:
+        conn = get_db(current_app.config.get('DATABASE_URL'))
+        ctx = _resolve_booking_token_context(conn, tracking_token=tracking_token)
+
+        has_locked_ctx = bool(ctx.get('facility_name') and ctx.get('contact_email'))
+        if has_locked_ctx:
+            # Lock CRM details on tokenized campaign links; allow visitor to submit notes & slot only
+            facility_name = ctx['facility_name'][:160]
+            contact_name = (ctx.get('contact_name') or 'Facility Director').strip()[:120]
+            raw_email = ctx['contact_email'].strip()
+            contact_email = clean_email(raw_email) or raw_email.lower()
+            raw_phone = (ctx.get('contact_phone') or '').strip()
+            contact_phone = clean_phone(raw_phone) or raw_phone
+            address_val = (ctx.get('address') or '').strip()[:180]
+            city_val = (ctx.get('city') or '').strip()[:80]
+        else:
+            facility_name = (data.get('facility_name') or ctx.get('facility_name') or '').strip()[:160]
+            contact_name = (data.get('contact_name') or ctx.get('contact_name') or '').strip()[:120]
+            raw_email = (data.get('contact_email') or ctx.get('contact_email') or '').strip()
+            contact_email = clean_email(raw_email) or raw_email.lower()
+            raw_phone = (data.get('contact_phone') or ctx.get('contact_phone') or '').strip()
+            contact_phone = clean_phone(raw_phone) or raw_phone
+            address_val = (data.get('address') or ctx.get('address') or '').strip()[:180]
+            city_val = (data.get('city') or ctx.get('city') or '').strip()[:80]
+        visit_notes = (data.get('visit_notes') or '').strip()[:500]
+        sms_consent = bool(data.get('sms_consent', False))
+
+        if not facility_name:
+            return jsonify({'status': 'error', 'message': 'Please enter your school or facility name.'}), 400
+        if not contact_name:
+            return jsonify({'status': 'error', 'message': 'Please enter a point-of-contact name.'}), 400
+        if not contact_email or '@' not in contact_email:
+            return jsonify({'status': 'error', 'message': 'Please enter a valid work email address for the calendar invite.'}), 400
+        if raw_phone and not is_valid_nanp_phone(raw_phone):
+            return jsonify({'status': 'error', 'message': 'Please enter a valid 10-digit North American phone number.'}), 400
+
+        lead_id = ctx.get('lead_id')
+        slot_ok, conflict_reason = check_walkthrough_slot_conflict(
+            conn=conn,
+            preferred_date=pref_date,
+            preferred_time=pref_time,
+            conductor='Humberto Dominguez',
+            exclude_lead_id=lead_id,
+        )
+        if not slot_ok:
+            return jsonify({
+                'status': 'error',
+                'code': 'SLOT_UNAVAILABLE',
+                'message': conflict_reason or 'That time slot was just taken. Please pick another open time.',
+            }), 409
+
+        loc_parts = [p for p in [address_val, city_val, ctx.get('state') or 'TX', ctx.get('zipcode') or ''] if p]
+        loc_text = ', '.join(loc_parts) if loc_parts else 'DFW Metroplex, TX'
+
+        if _is_testing_mode():
+            saved_ev_id = ctx.get('walkthrough_event_id') or f"test-outlook-evt-{uuid.uuid4().hex[:10]}"
+            saved_cond_mb = 'hdominguez@hwbcleaning.com'
+            was_reschedule = bool(ctx.get('preferred_date'))
+        else:
+            saved_ev_id, saved_cond_mb, _, was_reschedule = _sync_facility_outlook_invite(
+                facility_name=facility_name,
+                location_text=loc_text,
+                pref_date=pref_date,
+                pref_time=pref_time,
+                conductor='Humberto Dominguez',
+                host_name=contact_name,
+                host_phone=contact_phone,
+                host_email=contact_email,
+                sqf_val=int(ctx.get('sqf') or 0),
+                notes_text=visit_notes,
+                existing_event_id=ctx.get('walkthrough_event_id') or '',
+                existing_conductor_email=ctx.get('walkthrough_conductor_email') or '',
+                subject_prefix='Facility Walkthrough & Backup Quote',
+                actor_name='Online Walkthrough Scheduler',
+                duration_minutes=15,
+                include_internal_sqf=False,
+            )
+            if not saved_ev_id:
+                saved_ev_id = f"crm-wt-{uuid.uuid4().hex[:10]}"
+
+        is_test_proof_tok = bool((tracking_token or '').strip().upper().startswith('TEST-'))
+        with conn.cursor() as cur:
+            if not lead_id and not is_test_proof_tok:
+                cur.execute(
+                    'SELECT id FROM "Leads" WHERE LOWER(TRIM(email)) = LOWER(TRIM(%s)) AND COALESCE(is_duplicate, FALSE) = FALSE ORDER BY id ASC LIMIT 1;',
+                    (contact_email,),
+                )
+                found_l = cur.fetchone()
+                if found_l:
+                    lead_id = found_l['id'] if isinstance(found_l, dict) else found_l[0]
+
+            if lead_id:
+                note_line = f"[ONLINE WALKTHROUGH {'RESCHEDULED' if was_reschedule else 'BOOKED'}]: {pref_date} at {pref_time} with {contact_name}"
+                if visit_notes:
+                    note_line += f" — Notes: {visit_notes}"
+                cur.execute('''
+                    UPDATE "Leads"
+                    SET center_name = COALESCE(NULLIF(%s, ''), center_name),
+                        decision_maker = COALESCE(NULLIF(%s, ''), decision_maker),
+                        email = COALESCE(NULLIF(%s, ''), email),
+                        phone = COALESCE(NULLIF(%s, ''), phone),
+                        address = COALESCE(NULLIF(%s, ''), address),
+                        city = COALESCE(NULLIF(%s, ''), city),
+                        preferred_date = %s,
+                        preferred_time = %s,
+                        next_action_date = %s,
+                        walkthrough_event_id = %s,
+                        walkthrough_conductor_email = %s,
+                        status = CASE WHEN status IN ('Completed', 'ARCHIVED') THEN status ELSE 'Qualified' END,
+                        priority_level = 'High',
+                        engaged_at = COALESCE(engaged_at, CURRENT_TIMESTAMP),
+                        qualified_at = COALESCE(qualified_at, CURRENT_TIMESTAMP),
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = %s;
+                ''', (
+                    facility_name, contact_name, contact_email, contact_phone,
+                    address_val, city_val, pref_date, pref_time, pref_date,
+                    saved_ev_id, saved_cond_mb, lead_id,
+                ))
+            elif not is_test_proof_tok:
+                cur.execute('''
+                    INSERT INTO "Leads" (
+                        center_name, decision_maker, email, phone, address, city, state,
+                        status, priority_level, lead_source, preferred_date, preferred_time,
+                        next_action_date, walkthrough_event_id, walkthrough_conductor_email,
+                        is_commercial, notes
+                    ) VALUES (
+                        %s, %s, %s, %s, %s, %s, 'TX',
+                        'Qualified', 'High', 'Online Walkthrough Scheduler', %s, %s,
+                        %s, %s, %s, TRUE, %s
+                    ) RETURNING id;
+                ''', (
+                    facility_name, contact_name, contact_email, contact_phone,
+                    address_val, city_val or 'DFW Metroplex', pref_date, pref_time,
+                    pref_date, saved_ev_id, saved_cond_mb, visit_notes or None,
+                ))
+                ins_r = cur.fetchone()
+                lead_id = ins_r['id'] if isinstance(ins_r, dict) else ins_r[0]
+
+            camp_id = ctx.get('campaign_id')
+            if tracking_token and not is_test_proof_tok:
+                cur.execute('''
+                    UPDATE "CampaignRecipients"
+                    SET status = 'WALKTHROUGH_BOOKED',
+                        clicked_at = COALESCE(clicked_at, CURRENT_TIMESTAMP),
+                        click_count = GREATEST(COALESCE(click_count, 0), 1),
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE tracking_token = %s
+                    RETURNING campaign_id;
+                ''', (tracking_token.strip(),))
+                cr_ret = cur.fetchone()
+                if cr_ret:
+                    camp_id = (cr_ret['campaign_id'] if isinstance(cr_ret, dict) else cr_ret[0]) or camp_id
+
+            if camp_id:
+                sync_campaign_telemetry_counts(cur, int(camp_id))
+
+            if lead_id:
+                act_desc = (
+                    f"🎉 Walkthrough {'Rescheduled' if was_reschedule else 'Booked'} online by {contact_name} "
+                    f"({contact_email}) for {pref_date} at {pref_time} CT."
+                )
+                if visit_notes:
+                    act_desc += f" Facility Notes: {visit_notes}"
+                cur.execute('''
+                    INSERT INTO "GlobalActivities" (
+                        parent_id, parent_type, activity_type, outcome, description,
+                        created_by_name, follow_up_date, follow_up_action, task_status
+                    ) VALUES (
+                        %s, 'Lead', 'Walkthrough Booked', 'Walkthrough Booked', %s,
+                        %s, %s, 'On-Site Walkthrough', 'OPEN'
+                    );
+                ''', (lead_id, act_desc, contact_name, pref_date))
+
+        conn.commit()
+
+        # Record consent receipt
+        try:
+            disclosure_txt = (
+                "Optional: Send appointment reminders by text message to the phone number above. "
+                "Consent is not required to book. Message and data rates may apply; reply STOP to opt out."
+            )
+            log_security_event(
+                event_category='CONSENT_LEDGER',
+                event_action='WALKTHROUGH_BOOKING_RECORDED',
+                severity='INFO',
+                endpoint=request.path,
+                http_method='POST',
+                status_code=200,
+                details={
+                    'lead_id': lead_id,
+                    'email': contact_email,
+                    'phone_provided': bool(contact_phone),
+                    'tcpa_affirmative_opt_in': sms_consent,
+                    'preferred_date': pref_date,
+                    'preferred_time': pref_time,
+                    'disclosure_sha256': hashlib.sha256(disclosure_txt.encode('utf-8')).hexdigest(),
+                },
+            )
+        except Exception:
+            pass
+
+        try:
+            parsed_d = datetime.strptime(pref_date, '%Y-%m-%d')
+            friendly_date = parsed_d.strftime('%A, %B %d, %Y').replace(' 0', ' ')
+        except Exception:
+            friendly_date = pref_date
+
+        if not _is_testing_mode():
+            try:
+                from core.services.email_service import transmit_email
+                host_origin = request.host_url.rstrip('/') if request.host_url else 'https://www.hwbcleaning.com'
+                resched_link = f"{host_origin}/book/{tracking_token.strip()}" if tracking_token else f"{host_origin}/book"
+                receipt_subj = (
+                    f"{'Updated' if was_reschedule else 'Confirmed'}: 15-Minute Walkthrough — "
+                    f"{facility_name} ({friendly_date} at {pref_time} CT)"
+                )
+                receipt_html = _build_walkthrough_receipt_html(
+                    facility_name=facility_name,
+                    contact_name=contact_name,
+                    friendly_date=friendly_date,
+                    pref_time=pref_time,
+                    loc_text=loc_text,
+                    visit_notes=visit_notes,
+                    reschedule_url=resched_link,
+                    was_reschedule=bool(was_reschedule),
+                )
+                transmit_email(
+                    contact_email,
+                    receipt_subj,
+                    receipt_html,
+                    stream_type='transactional',
+                    sender_name='Humberto Dominguez — HWB Cleaning Services',
+                )
+            except Exception as rec_err:
+                current_app.logger.warning(f"[WALKTHROUGH_RECEIPT_WARN] {rec_err}")
+
+            try:
+                tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+                ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
+                if tg_tok and ceo_cid:
+                    requests.post(
+                        f"https://api.telegram.org/bot{tg_tok}/sendMessage",
+                        json={
+                            "chat_id": int(ceo_cid),
+                            "text": (
+                                f"🎉 *WALKTHROUGH APPOINTMENT {'RESCHEDULED' if was_reschedule else 'BOOKED'}*\n"
+                                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                                f"• *Facility:* {facility_name}\n"
+                                f"• *Contact:* {contact_name} (`{contact_phone or 'No phone'}`)\n"
+                                f"• *Email:* `{contact_email}`\n"
+                                f"• *When:* `{pref_date}` at `{pref_time} CT` (15 min)\n"
+                                f"• *Address:* {loc_text}"
+                                + (f"\n• *Notes:* {visit_notes}" if visit_notes else "")
+                            ),
+                            "parse_mode": "Markdown",
+                            "disable_web_page_preview": True,
+                        },
+                        timeout=4,
+                    )
+            except Exception:
+                pass
+
+        return jsonify({
+            'status': 'success',
+            'rescheduled': bool(was_reschedule),
+            'lead_id': lead_id,
+            'facility_name': facility_name,
+            'contact_name': contact_name,
+            'contact_email': contact_email,
+            'preferred_date': pref_date,
+            'preferred_time': pref_time,
+            'message': f"Confirmed for {friendly_date} at {pref_time} Central Time. Both your calendar invitation and confirmation receipt have been sent to {contact_email}.",
+        }), 200
+    except Exception as exc:
+        if conn:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        current_app.logger.error(f"[PUBLIC_BOOK_ERROR] {exc}")
+        return jsonify({'status': 'error', 'message': 'Unable to confirm appointment right now. Please call (214) 586-0257.'}), 500
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+

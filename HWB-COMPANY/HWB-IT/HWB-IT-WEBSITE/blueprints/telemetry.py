@@ -222,32 +222,98 @@ TRANSPARENT_GIF_BYTES = (
 )
 
 
-@telemetry_bp.route('/api/v1/marketing/track/open/<tracking_token>.gif', methods=['GET'])
-@telemetry_bp.route('/api/v1/telemetry/pixel/<tracking_token>.gif', methods=['GET'])
-def track_email_open(tracking_token):
+_MAIL_SCANNER_UA_TOKENS = (
+    'safelinks',
+    'mimecast',
+    'proofpoint',
+    'barracuda',
+    'headlesschrome',
+    'phantomjs',
+    'python-requests',
+    'curl/',
+    'wget/',
+    'go-http-client',
+    'apache-httpclient',
+    'java/',
+    'urlscan',
+    'virustotal',
+    'facebookexternalhit',
+    'slackbot',
+    'discordbot',
+    'whatsapp',
+    'linkedinbot',
+    'google-safety',
+)
+
+
+def _is_automated_mail_scanner(req) -> bool:
+    """Returns True for link/pixel security pre-scanners and non-browser probes."""
+    if (req.method or 'GET').upper() in ('HEAD', 'OPTIONS'):
+        return True
+    ua = (req.headers.get('User-Agent') or '').strip().lower()
+    if not ua:
+        return False
+    if any(tok in ua for tok in _MAIL_SCANNER_UA_TOKENS):
+        return True
+    if any(w in ua for w in ('spider', 'crawler', 'linkcheck', 'mailscanner')):
+        return True
+    return False
+
+
+def _is_apple_mpp_prefetch(req, sent_at) -> bool:
+    """Detects Apple Mail Privacy Protection automated background relay pixel fetches."""
+    ua = (req.headers.get('User-Agent') or '').strip()
+    if ua == 'Mozilla/5.0':
+        if sent_at is not None:
+            try:
+                from datetime import datetime, timezone
+                now_utc = datetime.now(timezone.utc)
+                s_dt = sent_at if getattr(sent_at, 'tzinfo', None) else sent_at.replace(tzinfo=timezone.utc)
+                if (now_utc - s_dt).total_seconds() < 30.0:
+                    return True
+            except Exception:
+                pass
+    return False
+
+
+@telemetry_bp.route('/api/v1/marketing/track/open/<tracking_token>.gif', methods=['GET', 'HEAD'])
+@telemetry_bp.route('/api/v1/telemetry/pixel/<tracking_token>.gif', methods=['GET', 'HEAD'])
+def track_email_open(tracking_token: str):
     """
     Transparent 1x1 GIF tracking pixel for marketing email open detection.
-    Strictly ignores unsent drafts (sent_at IS NULL / PENDING) and admin preview Referers (BUG-188).
+    Strictly ignores unsent drafts, admin preview Referers, and automated mail scanners.
     """
+    from core.services.notification_service import _is_testing_mode
+
     ref_lower = (request.referrer or '').lower()
     is_admin_preview = '/admin/' in ref_lower or '/sales-desk' in ref_lower
-    if tracking_token and not is_admin_preview:
+    if tracking_token and not is_admin_preview and not _is_automated_mail_scanner(request):
         conn = None
         try:
             db_url = current_app.config.get('DATABASE_URL')
             conn = get_db(db_url)
             with conn.cursor() as cur:
-                cur.execute('''
-                    UPDATE "CampaignRecipients"
-                    SET opened_at = COALESCE(opened_at, CURRENT_TIMESTAMP),
-                        open_count = COALESCE(open_count, 0) + 1,
-                        status = CASE WHEN status = 'SENT' THEN 'OPENED' ELSE status END,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE tracking_token = %s
-                      AND sent_at IS NOT NULL
-                    RETURNING campaign_id, lead_id, open_count, facility_name;
-                ''', (tracking_token,))
-                row = cur.fetchone()
+                cur.execute(
+                    'SELECT sent_at FROM "CampaignRecipients" WHERE tracking_token = %s LIMIT 1;',
+                    (tracking_token,),
+                )
+                pre_row = cur.fetchone()
+                sent_ts = (pre_row['sent_at'] if isinstance(pre_row, dict) else pre_row[0]) if pre_row else None
+                if pre_row and sent_ts is not None and not _is_apple_mpp_prefetch(request, sent_ts):
+                    cur.execute('''
+                        UPDATE "CampaignRecipients"
+                        SET opened_at = COALESCE(opened_at, CURRENT_TIMESTAMP),
+                            open_count = COALESCE(open_count, 0) + 1,
+                            status = CASE WHEN status = 'SENT' THEN 'OPENED' ELSE status END,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE tracking_token = %s
+                          AND sent_at IS NOT NULL
+                        RETURNING campaign_id, lead_id, open_count, facility_name;
+                    ''', (tracking_token,))
+                    row = cur.fetchone()
+                else:
+                    row = None
+
                 if row:
                     camp_id = row['campaign_id'] if isinstance(row, dict) else row[0]
                     lead_id = row['lead_id'] if isinstance(row, dict) else row[1]
@@ -262,7 +328,11 @@ def track_email_open(tracking_token):
                                     FROM "CampaignRecipients"
                                     WHERE campaign_id = %s
                                       AND sent_at IS NOT NULL
-                                      AND (COALESCE(open_count, 0) > 0 OR status IN ('OPENED', 'ENGAGED'))
+                                      AND (
+                                          COALESCE(open_count, 0) > 0
+                                          OR COALESCE(click_count, 0) > 0
+                                          OR status IN ('OPENED', 'ENGAGED', 'WALKTHROUGH_BOOKED', 'REPLIED')
+                                      )
                                 ),
                                 updated_at = CURRENT_TIMESTAMP
                             WHERE id = %s;
@@ -274,7 +344,6 @@ def track_email_open(tracking_token):
                             VALUES (%s, 'Lead', 'Email Opened', %s);
                         ''', (lead_id, f"Customer opened marketing email (View #{open_count}) for {facility or 'facility'}"))
 
-                        # Option 2 Smart Status Automation: Promote lead to 'Engaged 🔥' and prioritize for sales team
                         cur.execute('''
                             UPDATE "Leads"
                             SET status = 'Engaged',
@@ -289,7 +358,7 @@ def track_email_open(tracking_token):
                                 VALUES (%s, 'Lead', 'Status Change', %s);
                             ''', (lead_id, f"Lead status promoted to 'Engaged 🔥' (Customer viewed email {open_count}x). Prioritized for sales follow-up."))
 
-                    if int(open_count or 0) == 1 and not current_app.config.get('TESTING'):
+                    if int(open_count or 0) == 1 and not _is_testing_mode():
                         try:
                             import requests as _req
                             tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
@@ -340,30 +409,31 @@ def track_email_open(tracking_token):
                                 updated_at = CURRENT_TIMESTAMP
                             WHERE id = %s AND (status IN ('New', 'NEW', 'In Campaign', 'Contacted') OR status IS NULL);
                         ''', (po_lead_id,))
-                    try:
-                        import os, requests as _req
-                        tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
-                        ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
-                        if tg_tok and ceo_cid and not current_app.config.get('TESTING'):
-                            _req.post(
-                                f"https://api.telegram.org/bot{tg_tok}/sendMessage",
-                                json={
-                                    "chat_id": int(ceo_cid),
-                                    "text": (
-                                        f"👀 *EMAIL OPENED CONFIRMATION*\n"
-                                        f"━━━━━━━━━━━━━━━━━━━━━\n"
-                                        f"• *Outbox Record:* `#{po_id}`\n"
-                                        f"• *Opened By:* `{po_recip}`\n"
-                                        f"• *Subject:* {po_subj}\n"
-                                        f"• *Status:* `OPENED` (Verified by 1x1 Telemetry Pixel)"
-                                    ),
-                                    "parse_mode": "Markdown",
-                                    "disable_web_page_preview": True,
-                                },
-                                timeout=4,
-                            )
-                    except Exception:
-                        pass
+                    if not _is_testing_mode():
+                        try:
+                            import requests as _req
+                            tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+                            ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
+                            if tg_tok and ceo_cid:
+                                _req.post(
+                                    f"https://api.telegram.org/bot{tg_tok}/sendMessage",
+                                    json={
+                                        "chat_id": int(ceo_cid),
+                                        "text": (
+                                            f"👀 *EMAIL OPENED CONFIRMATION*\n"
+                                            f"━━━━━━━━━━━━━━━━━━━━━\n"
+                                            f"• *Outbox Record:* `#{po_id}`\n"
+                                            f"• *Opened By:* `{po_recip}`\n"
+                                            f"• *Subject:* {po_subj}\n"
+                                            f"• *Status:* `OPENED`"
+                                        ),
+                                        "parse_mode": "Markdown",
+                                        "disable_web_page_preview": True,
+                                    },
+                                    timeout=4,
+                                )
+                        except Exception:
+                            pass
 
                 conn.commit()
         except Exception as e:
@@ -383,101 +453,148 @@ def track_email_open(tracking_token):
     return resp
 
 
-@telemetry_bp.route('/api/v1/marketing/track/click/<tracking_token>', methods=['GET'])
-def track_email_click(tracking_token):
+@telemetry_bp.route('/api/v1/marketing/track/click/<tracking_token>', methods=['GET', 'HEAD'])
+def track_email_click(tracking_token: str):
     """
-    Tracks marketing email link clicks (e.g. CEO booking calendar) and redirects to destination.
+    Two-step scanner-proof calendar link router:
+    Routes campaign calendar links (including legacy bookings.cloud.microsoft links in already-sent emails)
+    to HWB's native 2-tap walkthrough booking screen (/book/<tracking_token>) WITHOUT recording a click
+    on raw server GET/HEAD requests from corporate mail security gateways.
+    Real human visits confirm via POST /api/v1/marketing/track/click/<tracking_token>/confirm.
     """
-    default_dest = os.getenv('HWB_CEO_BOOKING_URL') or 'https://bookings.cloud.microsoft/book/FacilityWalkthroughquote@NETORGFT3163094.onmicrosoft.com/'
-    dest = request.args.get('dest') or default_dest
-    if 'hdominguez@hwbcleaning.com' in dest and 'bookwithme' in dest:
-        dest = default_dest
+    native_dest = f"/book/{tracking_token}" if tracking_token else "/book"
+    raw_dest = (request.args.get('dest') or '').strip()
+    if (
+        not raw_dest
+        or 'bookings.cloud.microsoft' in raw_dest.lower()
+        or 'bookwithme' in raw_dest.lower()
+        or 'netorgft3163094' in raw_dest.lower()
+    ):
+        dest = native_dest
+    else:
+        dest = raw_dest
+    return redirect(dest)
+
+
+@telemetry_bp.route('/api/v1/marketing/track/click/<tracking_token>/confirm', methods=['POST'])
+def confirm_email_click(tracking_token: str):
+    """
+    Confirms a genuine human browser view of the walkthrough booking page (document.visibilityState === 'visible').
+    Marks recipient ENGAGED and Lead 'Engaged' without falsely incrementing walkthroughs_booked.
+    """
+    from core.services.notification_service import _is_testing_mode
+
+    if not tracking_token or _is_automated_mail_scanner(request):
+        return jsonify({"status": "ignored", "reason": "scanner_or_empty"}), 200
+
     ref_lower = (request.referrer or '').lower()
-    is_admin_preview = '/admin/' in ref_lower or '/sales-desk' in ref_lower
-    if tracking_token and not is_admin_preview:
-        conn = None
-        try:
-            db_url = current_app.config.get('DATABASE_URL')
-            conn = get_db(db_url)
-            with conn.cursor() as cur:
-                cur.execute('''
-                    UPDATE "CampaignRecipients"
-                    SET clicked_at = COALESCE(clicked_at, CURRENT_TIMESTAMP),
-                        click_count = COALESCE(click_count, 0) + 1,
-                        status = 'ENGAGED',
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE tracking_token = %s
-                      AND sent_at IS NOT NULL
-                    RETURNING campaign_id, lead_id, facility_name;
-                ''', (tracking_token,))
-                click_row = cur.fetchone()
-                if click_row:
-                    c_camp_id = click_row['campaign_id'] if isinstance(click_row, dict) else click_row[0]
-                    c_lead_id = click_row['lead_id'] if isinstance(click_row, dict) else click_row[1]
-                    c_facility = click_row['facility_name'] if isinstance(click_row, dict) else click_row[2]
-                    if c_camp_id:
-                        cur.execute('''
-                            UPDATE "MarketingCampaigns"
-                            SET walkthroughs_booked = (SELECT COUNT(DISTINCT id) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL AND (COALESCE(click_count, 0) > 0 OR status = 'ENGAGED')),
-                                opened_count = (SELECT COUNT(DISTINCT id) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL AND (COALESCE(open_count, 0) > 0 OR status IN ('OPENED', 'ENGAGED'))),
-                                updated_at = CURRENT_TIMESTAMP
-                            WHERE id = %s;
-                        ''', (c_camp_id, c_camp_id, c_camp_id))
-                    if c_lead_id:
+    if '/admin/' in ref_lower or '/sales-desk' in ref_lower:
+        return jsonify({"status": "ignored", "reason": "admin_preview"}), 200
+
+    payload = request.get_json(silent=True) or {}
+    if not payload.get('visible', True) or payload.get('webdriver') is True:
+        return jsonify({"status": "ignored", "reason": "non_interactive"}), 200
+
+    conn = None
+    recorded = False
+    try:
+        db_url = current_app.config.get('DATABASE_URL')
+        conn = get_db(db_url)
+        with conn.cursor() as cur:
+            cur.execute('''
+                UPDATE "CampaignRecipients"
+                SET clicked_at = COALESCE(clicked_at, CURRENT_TIMESTAMP),
+                    click_count = COALESCE(click_count, 0) + 1,
+                    status = CASE
+                        WHEN status IN ('WALKTHROUGH_BOOKED', 'UNSUBSCRIBED') THEN status
+                        ELSE 'ENGAGED'
+                    END,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE tracking_token = %s
+                  AND sent_at IS NOT NULL
+                RETURNING campaign_id, lead_id, facility_name, click_count;
+            ''', (tracking_token,))
+            click_row = cur.fetchone()
+            if click_row:
+                recorded = True
+                c_camp_id = click_row['campaign_id'] if isinstance(click_row, dict) else click_row[0]
+                c_lead_id = click_row['lead_id'] if isinstance(click_row, dict) else click_row[1]
+                c_facility = click_row['facility_name'] if isinstance(click_row, dict) else click_row[2]
+                c_clicks = int((click_row['click_count'] if isinstance(click_row, dict) else click_row[3]) or 1)
+
+                if c_camp_id:
+                    cur.execute('''
+                        UPDATE "MarketingCampaigns"
+                        SET opened_count = (
+                                SELECT COUNT(DISTINCT id)
+                                FROM "CampaignRecipients"
+                                WHERE campaign_id = %s
+                                  AND sent_at IS NOT NULL
+                                  AND (
+                                      COALESCE(open_count, 0) > 0
+                                      OR COALESCE(click_count, 0) > 0
+                                      OR status IN ('OPENED', 'ENGAGED', 'WALKTHROUGH_BOOKED', 'REPLIED')
+                                  )
+                            ),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = %s;
+                    ''', (c_camp_id, c_camp_id))
+
+                if c_lead_id and c_clicks == 1:
+                    cur.execute('''
+                        INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
+                        VALUES (%s, 'Lead', 'Link Clicked', %s);
+                    ''', (c_lead_id, f"Customer viewed walkthrough calendar page for {c_facility or 'facility'}"))
+
+                    cur.execute('''
+                        UPDATE "Leads"
+                        SET status = 'Engaged',
+                            priority_level = 'High',
+                            engaged_at = COALESCE(engaged_at, CURRENT_TIMESTAMP),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = %s AND (status IN ('New', 'NEW', 'In Campaign', 'Contacted') OR status IS NULL)
+                        RETURNING id;
+                    ''', (c_lead_id,))
+                    if cur.fetchone():
                         cur.execute('''
                             INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
-                            VALUES (%s, 'Lead', 'Link Clicked', %s);
-                        ''', (c_lead_id, f"Customer clicked walkthrough booking link in marketing email for {c_facility or 'facility'}"))
+                            VALUES (%s, 'Lead', 'Status Change', %s);
+                        ''', (c_lead_id, "Lead status promoted to 'Engaged' (Customer opened HWB walkthrough calendar page)."))
 
-                        # Option 2 Smart Status Automation: Promote lead to 'Qualified'
-                        cur.execute('''
-                            UPDATE "Leads"
-                            SET status = 'Qualified',
-                                priority_level = 'High',
-                                updated_at = CURRENT_TIMESTAMP
-                            WHERE id = %s AND (status IN ('New', 'NEW', 'In Campaign', 'Contacted', 'Engaged') OR status IS NULL)
-                            RETURNING id;
-                        ''', (c_lead_id,))
-                        if cur.fetchone():
-                            cur.execute('''
-                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
-                                VALUES (%s, 'Lead', 'Status Change', %s);
-                            ''', (c_lead_id, "Lead status promoted to 'Qualified' (Customer clicked walkthrough calendar link in marketing email)."))
-
-                    if not current_app.config.get('TESTING'):
-                        try:
-                            import requests as _req
-                            tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
-                            ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
-                            if tg_tok and ceo_cid:
-                                _req.post(
-                                    f"https://api.telegram.org/bot{tg_tok}/sendMessage",
-                                    json={
-                                        "chat_id": int(ceo_cid),
-                                        "text": (
-                                            f"📅 *CALENDAR LINK CLICKED*\n"
-                                            f"━━━━━━━━━━━━━━━━━━━━━\n"
-                                            f"• *Facility:* {c_facility or 'Commercial Facility'}\n"
-                                            f"• *Status:* Promoted to `Qualified` (High Priority)"
-                                        ),
-                                        "parse_mode": "Markdown",
-                                        "disable_web_page_preview": True,
-                                    },
-                                    timeout=3,
-                                )
-                        except Exception:
-                            pass
-                conn.commit()
-        except Exception as e:
-            if conn:
-                try: conn.rollback()
-                except Exception: pass
-            current_app.logger.warning(f"[TRACKING CLICK] Error recording click for token {tracking_token}: {e}")
-        finally:
-            if conn:
-                try: conn.close()
-                except Exception: pass
-    return redirect(dest)
+                if c_clicks == 1 and not _is_testing_mode():
+                    try:
+                        import requests as _req
+                        tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+                        ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
+                        if tg_tok and ceo_cid:
+                            _req.post(
+                                f"https://api.telegram.org/bot{tg_tok}/sendMessage",
+                                json={
+                                    "chat_id": int(ceo_cid),
+                                    "text": (
+                                        f"📅 *WALKTHROUGH CALENDAR VIEWED*\n"
+                                        f"━━━━━━━━━━━━━━━━━━━━━\n"
+                                        f"• *Facility:* {c_facility or 'Commercial Facility'}\n"
+                                        f"• *Status:* Viewing available slots (`Engaged`)"
+                                    ),
+                                    "parse_mode": "Markdown",
+                                    "disable_web_page_preview": True,
+                                },
+                                timeout=3,
+                            )
+                    except Exception:
+                        pass
+            conn.commit()
+    except Exception as e:
+        if conn:
+            try: conn.rollback()
+            except Exception: pass
+        current_app.logger.warning(f"[TRACKING CLICK CONFIRM] Error recording click for token {tracking_token}: {e}")
+    finally:
+        if conn:
+            try: conn.close()
+            except Exception: pass
+    return jsonify({"status": "ok", "recorded": recorded}), 200
 
 
 @telemetry_bp.route('/api/v1/telemetry/breadcrumbs', methods=['POST'])

@@ -2902,16 +2902,8 @@ def sigma_executive():
                                 ret_recip = cur.fetchone()
                                 cid_to_sync = (ret_recip.get('campaign_id') if ret_recip else None) or msg.get('campaign_id')
                                 if cid_to_sync:
-                                    cur.execute('''
-                                        UPDATE "MarketingCampaigns"
-                                        SET total_targets = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND COALESCE(status, '') NOT IN ('CANCELLED', 'REJECTED')),
-                                            staged_count = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NULL AND status IN ('STAGED', 'AWAITING_APPROVAL')),
-                                            sent_count = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL),
-                                            opened_count = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL AND (COALESCE(open_count, 0) > 0 OR status IN ('OPENED', 'ENGAGED'))),
-                                            walkthroughs_booked = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL AND (COALESCE(click_count, 0) > 0 OR status = 'ENGAGED')),
-                                            updated_at = CURRENT_TIMESTAMP
-                                        WHERE id = %s;
-                                    ''', (cid_to_sync, cid_to_sync, cid_to_sync, cid_to_sync, cid_to_sync, cid_to_sync))
+                                    from blueprints.crm_api import sync_campaign_telemetry_counts
+                                    sync_campaign_telemetry_counts(cur, int(cid_to_sync))
                                 if ret_recip and ret_recip['lead_id']:
                                     cur.execute('''
                                         INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)

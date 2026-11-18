@@ -2909,7 +2909,7 @@
       "Implemented HWB-QMS-11.14 v1.0.0 (Release v5.4.3): (1) Single-execution POSIX flock boot lock (/tmp/hwb_boot_init.lock) + Gunicorn --preload --max-requests 10000 --keep-alive 65; (2) 60s last-used socket trust in get_db() + public route RBAC bypass; (3) Lossless WebP conversion of all 35 images (16.4 MB -> 1.98 MB, -87.9%) + lazy loading + fetchpriority=high; (4) Immutable 1-year Cache-Control on /static/* and 60s s-maxage on public HTML; (5) Rack 14 Web Performance & Core Web Vitals Verification Suite.",
       "Mandate HWB-QMS-11.14 Part I: All Gunicorn deployments must use --preload with flock-guarded single-execution boot tasks, 60s pooled connection trust, WebP image assets, and immutable /static/* edge caching.",
       "2026-10-19T12:26:42.862975",
-      "2026-11-16T20:47:13.672788",
+      "2026-11-17T16:21:28.564443",
       "Verified 2026-10-19 (v5.4.3): Public route TTFB reduced by 98.7% (from 1,840ms-18,400ms to 1.88ms-3.27ms locally and 42ms-74ms over live TLS)."
     ],
     [
@@ -2922,7 +2922,7 @@
       "Implemented HWB-QMS-11.14 v1.1.0 (Release v5.4.4): (1) 300s TTL thread-safe cache with non-blocking background daemon refresh on all 10 self_healing_engine.py Racks and credential_sentinel.py; (2) Migration 043 creating 4 covering composite indexes (idx_global_activities_parent_lookup, idx_campaign_recipients_lead_lookup, idx_leads_assigned_rep_status, idx_employee_documents_employee_id) and replacing correlated subqueries with set-based LEFT JOIN LATERAL / CTE aggregations; (3) Active-View CQRS SQL isolation in blueprints/operations.py with 30s cached sidebar counts (_get_operations_sidebar_counts); (4) Server-side Jinja active_view DOM pruning in templates/backoffice_operations.html + static JS extraction to /static/js/backoffice_operations_core.js.",
       "Mandate HWB-QMS-11.14 Part II: Multi-tab backoffice controllers must enforce Active-View CQRS SQL isolation, 300s background-refreshed telemetry caches, covering composite indexes (zero correlated subqueries in loops), and server-side Jinja DOM pruning.",
       "2026-10-19T12:26:42.862975",
-      "2026-11-16T20:47:13.672788",
+      "2026-11-17T16:21:28.564443",
       "Verified 2026-10-19 (v5.4.4): Warm backoffice view switching reduced from 2,440ms-9,050ms to 4.38ms-28.01ms (98.9%-99.8% reduction); gzipped payload reduced to 40.8 KB-72.3 KB."
     ],
     [
@@ -2935,7 +2935,7 @@
       "Closed {% if active_view in [\"monitor\", \"dispatch\"] %} inside #view-monitor before its closing </div>, wrapped #modal-dispatch-create and #modal-dispatch-detail in a balanced conditional block outside #view-monitor, and added test_11_backoffice_modal_dom_isolation_and_lead_click in scripts/test_web_performance_rack_14.py.",
       "Every {% if active_view == ... %} pruning block inside a <div id=\"view-...\"> container must close before the container closing </div>, verified by automated HTMLParser DOM nesting checks across all views.",
       "2026-10-19T13:06:17.473383",
-      "2026-11-16T20:47:13.672788",
+      "2026-11-17T16:21:28.564443",
       "Verified 2026-10-19 (v5.4.4): Zero views or modals trapped inside hidden view-* containers across all 12 backoffice views; lead row click opens #modal-lead-command immediately."
     ],
     [
@@ -2948,7 +2948,7 @@
       "Anchored #col-mgr-menu, #col-mgr-menu-acc, and #col-mgr-menu-bids to left: 0 with .sigma-col-mgr-menu responsive fixed tablet viewport bounds (@media max-width: 1024px) and dynamic viewport clamping in SigmaGridEngine.toggleMenu; enabled vertical touch scrolling on .isc-modal (overflow-y: auto; -webkit-overflow-scrolling: touch;); switched toggleRowMenu to fixed viewport-clamped coordinates; unpinned sticky-2/sticky-3 on tablets <= 1024px; and added delay: 200, delayOnTouchOnly: true to SortableJS headers plus touch-tap support on Calls & Notes badges.",
       "All dropdowns and column popovers must anchor inside viewport bounds with responsive max-width: calc(100vw - 24px) and fixed viewport clamping on tablets (<= 1024px); modals must never use overflow: hidden without an internally scrollable flex child.",
       "2026-10-19T15:52:27.829748",
-      "2026-11-16T20:47:13.672788",
+      "2026-11-17T16:21:28.564443",
       "Verified 2026-10-19 (v5.4.4): Customize Lead/Client/Bid Columns forms, row menus, and modals render 100% inside tablet and desktop viewports."
     ],
     [
@@ -3026,7 +3026,7 @@
       "1. Added SystemSettings DDL to baseline schema_engine.py, ensure_subcontractor_onboarding_schema(conn), and Migration 049. 2. Hardened _get_subcontractor_onboarding_mode(cur) with CREATE TABLE IF NOT EXISTS \"SystemSettings\" and PostgreSQL SAVEPOINT sp_sys_settings so any query exception rolls back only the savepoint without aborting the outer onboarding transaction.",
       "All helper functions executing optional configuration queries inside an active PostgreSQL transaction must use a SAVEPOINT and idempotent table verification.",
       "2026-10-19T17:28:52.263718",
-      "2026-11-16T20:47:27.977315",
+      "2026-11-17T16:21:30.049247",
       "Verified 2026-10-20 (v5.4.9 / v5.5.0): Live /work-with-us?track=subcontractor and W-2 application submissions verified HTTP 200 on Azure Production."
     ],
     [
@@ -3039,7 +3039,7 @@
       "Engineered 5-Layer Enterprise Input Masking & Tamper-Evident Transaction Receipt Architecture (v5.5.0 / Migration 050): (1) Created universal /static/js/sigma_input_masks.js auto-injected via @app.after_request with adaptive Tax Classification mask switching (EIN XX-XXXXXXX vs SSN XXX-XX-XXXX), Phone ((###)-###-####), ZIP, 9-digit Routing, and State masks; (2) Added server-side clean_ein_or_ssn, clean_ssn, and clean_routing_number in core/services/sanitizer.py; (3) Built Tamper-Evident Transaction Receipt Cards (#onboarding-receipt-card and #w2-receipt-card) displaying Reference ID, Signer, Timestamp, Document Checklist, SHA-256 Signature Certificate, Print Receipt, and Update/Reopen toggle while hiding the form upon submission and revisit.",
       "All tax, phone, postal, and banking inputs must bind to SigmaInputMaskEngine and server-side sanitizers, and all self-service onboarding portals must transition from active form state to a locked Tamper-Evident Transaction Receipt Card upon submission.",
       "2026-10-20T20:25:41.831601",
-      "2026-11-16T20:47:27.977315",
+      "2026-11-17T16:21:30.049247",
       "Verified 2026-10-20 (v5.5.0): 20/20 automated checks in test_web_performance_rack_14.py passing across local and live production."
     ],
     [
@@ -3742,6 +3742,19 @@
       "",
       "2026-11-16T00:00:00",
       "2026-11-16T21:50:04.367075",
+      null
+    ],
+    [
+      289,
+      "BUG-192: Corporate Email Security Scanner (`17.8s` Post-Send Hit at `Creme de la Creme — McKinney` `LD-#1000948`) Triggered False `Clicked Calendar`, False `Qualified` Promotion & `walkthroughs_booked = 1` + External Microsoft Bookings Link Lacked Pre-Fill, `15`-Minute Duration, Client Email Receipt & Campaign Reply Sync — Built HWB-branded `15`-minute 2-tap booking screen (`/book/<token>` in `public.py` & `book_walkthrough.html`) with locked CRM details (`Add Notes` only), live Outlook availability + 1h drive buffer, client-clean `.ics` invite (`Cleanable SF` removed), and instant branded confirmation receipt email; added 2-step visible-browser click confirmation (`telemetry.py`), true `walkthroughs_booked` counter, unified Microsoft 365 Campaign Inbox Monitor (`sync_campaign_bounces_from_graph` in `crm_api.py` + `sigma_orchestrator.py`), and Migration `058` (`schema_engine.py`). Certified by `test_63` (`62/62` Rack 14 + `85/85` SOC 2 PASS). (Corporate Mail-Scanner False Walkthrough Alarm (`Creme de la Creme — McKinney`), HWB `15`-Minute 2-Tap Scheduler (`/book/<token>`), Client Confirmation Receipt & Campaign Inbox Monitor)",
+      "System Integrity",
+      "RESOLVED",
+      3,
+      "",
+      "1. **Two-Step Visible-Browser Click Verification & True Booking Counter (`blueprints/telemetry.py`, `blueprints/crm_api.py`, `blueprints/operations.py`, `database/schema_engine.py` Migration `058`):** Routed `/api/v1/marketing/track/click/<token>` (including all `40` already-sent emails) cleanly to `/book/<token>` with zero mutation on raw `GET`/`HEAD`, added `POST /api/v1/marketing/track/click/<token>/confirm` (`document.visibilityState === 'visible'` & `webdriver === false`), reserved `walkthroughs_booked` strictly for confirmed calendar appointments, and added Migration `058` resetting sub-45s `0`-open scanner hits and refreshing `PENDING` Outbox links.\n2. **HWB `15`-Minute 2-Tap Booking Screen & Branded Receipt Email (`blueprints/public.py`, `templates/book_walkthrough.html`, `blueprints/crm_api.py`):** Built `/book/<token>` with locked read-only CRM school/contact details (`Add Notes` only), live Microsoft 365 weekday availability + 1-hour DFW drive buffer, `15`-minute client-clean Outlook invite (`include_internal_sqf=False`), and instant branded transactional receipt email with photo-ID check-in details and 1-click reschedule link.\n3. **Unified Microsoft 365 Campaign Inbox Monitor (`blueprints/crm_api.py`, `sigma_orchestrator.py`, `templates/backoffice_operations.html`):** Upgraded `sync_campaign_bounces_from_graph()` (fixing missing `import time`) to process Direct Replies (`REPLIED`), Staff-Change Auto-Replies (`[CAMPAIGN AUTO-REPLY]`), Vacation OOO (`[OUT OF OFFICE]`), Opt-Out Replies (`Unsubscribed`), and Hard Bounces (`BOUNCED`) with message-ID deduplication.",
+      "",
+      "2026-11-18T00:00:00",
+      "2026-11-18T09:24:34.902815",
       null
     ]
   ],

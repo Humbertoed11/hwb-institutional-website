@@ -78,6 +78,18 @@ class SigmaOrchestrator:
         conn.close()
         print("--- SUCCESS: All Strategic Data & Dashboards Updated ---")
 
+        # Trigger Campaign Inbox Sync (Replies, Auto-Replies, Opt-Outs & Bounces)
+        try:
+            if is_postgres:
+                from blueprints.crm_api import sync_campaign_bounces_from_graph
+                ib_conn = self.get_conn()
+                try:
+                    sync_campaign_bounces_from_graph(ib_conn, force=True)
+                finally:
+                    ib_conn.close()
+        except Exception as e:
+            print(f"[ORCHESTRATOR] Campaign inbox sync notice: {e}")
+
         # Trigger QMS & Book sync daemon (runs scripts/sigma_sync.py)
         try:
             import subprocess

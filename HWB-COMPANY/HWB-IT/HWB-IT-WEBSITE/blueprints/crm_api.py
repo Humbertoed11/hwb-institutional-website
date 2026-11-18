@@ -357,9 +357,11 @@ def _sync_facility_outlook_invite(
     subject_prefix: str = 'Facility Walkthrough & Scope Assessment',
     actor_name: str = '',
     actor_email: str = '',
+    duration_minutes: int = 45,
+    include_internal_sqf: bool = True,
 ) -> tuple:
     """
-    Creates or updates (PATCH) a Microsoft 365 Outlook calendar invite with 45-minute duration.
+    Creates or updates (PATCH) a Microsoft 365 Outlook calendar invite.
     Returns (saved_event_id, saved_conductor_email, created_bool, rescheduled_bool).
     """
     saved_ev_id = (existing_event_id or '').strip() or None
@@ -382,7 +384,7 @@ def _sync_facility_outlook_invite(
         start_dt = datetime.datetime.strptime(str(pref_date).strip()[:10], '%Y-%m-%d').replace(
             hour=parsed_t.hour, minute=parsed_t.minute, second=0
         )
-        end_dt = start_dt + datetime.timedelta(minutes=45)
+        end_dt = start_dt + datetime.timedelta(minutes=max(10, int(duration_minutes or 45)))
         start_iso = start_dt.strftime('%Y-%m-%dT%H:%M:%S')
         end_iso = end_dt.strftime('%Y-%m-%dT%H:%M:%S')
 
@@ -394,11 +396,16 @@ def _sync_facility_outlook_invite(
         conductor_display = (
             f"{conductor_name_label} (HWB Cleaning Services)"
             if is_rep_conductor
-            else "Humberto Dominguez (CEO - HWB Cleaning Services)"
+            else (
+                "Humberto Dominguez (Owner & Operator - HWB Cleaning Services LLC)"
+                if not include_internal_sqf
+                else "Humberto Dominguez (CEO - HWB Cleaning Services)"
+            )
         )
         subject_tag = f" [Conductor: {conductor_name_label}]" if is_rep_conductor else ""
         subject = f"{subject_prefix} - {facility_name}{subject_tag}"
 
+        sqf_line = f"<p><strong>Cleanable SF:</strong> {int(sqf_val or 0):,} SF</p>" if include_internal_sqf else ""
         notes_block = (
             f'<div style="background: #f8fafc; border-left: 3px solid #2563eb; padding: 8px 12px; margin: 12px 0;"><strong>Visit Notes:</strong> {notes_text}</div>'
             if (notes_text or '').strip()
@@ -412,8 +419,8 @@ def _sync_facility_outlook_invite(
             <p><strong>Host / Contact:</strong> {host_name or 'Facility Manager'}</p>
             <p><strong>Direct Phone:</strong> {host_phone or 'Not listed'}</p>
             <p><strong>Email:</strong> {host_email or 'Not listed'}</p>
-            <p><strong>Cleanable SF:</strong> {int(sqf_val or 0):,} SF</p>
-            <p><strong>Walkthrough Conductor:</strong> {conductor_display}</p>
+            {sqf_line}
+            <p><strong>Walkthrough Visitor:</strong> {conductor_display} · (214) 586-0257</p>
             {notes_block}
         </div>
         """
@@ -9079,7 +9086,16 @@ def replace_email_tokens(template: str, recipient: dict, tracking_token: str = N
     if not template:
         return ""
     
-    booking_dest = os.getenv('HWB_CEO_BOOKING_URL') or "https://bookings.cloud.microsoft/book/FacilityWalkthroughquote@NETORGFT3163094.onmicrosoft.com/"
+    env_booking = (os.getenv('HWB_CEO_BOOKING_URL') or '').strip()
+    if (
+        not env_booking
+        or 'bookings.cloud.microsoft' in env_booking.lower()
+        or 'bookwithme' in env_booking.lower()
+        or 'netorgft3163094' in env_booking.lower()
+    ):
+        booking_dest = f"https://www.hwbcleaning.com/book/{tracking_token}" if tracking_token else "https://www.hwbcleaning.com/book"
+    else:
+        booking_dest = env_booking
     if tracking_token:
         encoded_dest = urllib.parse.quote_plus(booking_dest)
         booking_link = f"https://www.hwbcleaning.com/api/v1/marketing/track/click/{tracking_token}?dest={encoded_dest}"
@@ -9407,6 +9423,7 @@ def sync_campaign_telemetry_counts(cur, campaign_id: int) -> None:
     """
     Synchronizes total_targets, staged_count, sent_count, opened_count, and walkthroughs_booked
     on MarketingCampaigns from live CampaignRecipients records (sent_at IS NOT NULL gated - BUG-188).
+    walkthroughs_booked counts strictly confirmed walkthrough appointments (never raw link clicks).
     """
     if not campaign_id:
         return
@@ -9415,8 +9432,34 @@ def sync_campaign_telemetry_counts(cur, campaign_id: int) -> None:
         SET total_targets = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND COALESCE(status, '') NOT IN ('CANCELLED', 'REJECTED')),
             staged_count = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NULL AND status IN ('STAGED', 'AWAITING_APPROVAL')),
             sent_count = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL),
-            opened_count = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL AND (COALESCE(open_count, 0) > 0 OR status IN ('OPENED', 'ENGAGED'))),
-            walkthroughs_booked = (SELECT COUNT(*) FROM "CampaignRecipients" WHERE campaign_id = %s AND sent_at IS NOT NULL AND (COALESCE(click_count, 0) > 0 OR status = 'ENGAGED')),
+            opened_count = (
+                SELECT COUNT(*)
+                FROM "CampaignRecipients"
+                WHERE campaign_id = %s
+                  AND sent_at IS NOT NULL
+                  AND (
+                      COALESCE(open_count, 0) > 0
+                      OR COALESCE(click_count, 0) > 0
+                      OR status IN ('OPENED', 'ENGAGED', 'WALKTHROUGH_BOOKED', 'REPLIED')
+                  )
+            ),
+            walkthroughs_booked = (
+                SELECT COUNT(*)
+                FROM "CampaignRecipients" cr
+                WHERE cr.campaign_id = %s
+                  AND cr.sent_at IS NOT NULL
+                  AND (
+                      cr.status = 'WALKTHROUGH_BOOKED'
+                      OR EXISTS (
+                          SELECT 1 FROM "Leads" l
+                          WHERE l.id = cr.lead_id
+                            AND (
+                                NULLIF(TRIM(COALESCE(l.preferred_date, '')), '') IS NOT NULL
+                                OR NULLIF(TRIM(COALESCE(l.walkthrough_event_id, '')), '') IS NOT NULL
+                            )
+                      )
+                  )
+            ),
             updated_at = CURRENT_TIMESTAMP
         WHERE id = %s;
     ''', (campaign_id, campaign_id, campaign_id, campaign_id, campaign_id, campaign_id))
@@ -11176,16 +11219,32 @@ _LAST_BOUNCE_SYNC_TS = 0.0
 
 def sync_campaign_bounces_from_graph(conn, force: bool = False) -> dict:
     """
-    Lightweight Microsoft 365 Inbox NDR / Returned-Mail scanner (throttled to 90s).
-    Marks returned/undeliverable campaign emails as BOUNCED across PendingOutbox &
-    CampaignRecipients and flags Leads.email_hygiene_status = 'DO_NOT_EMAIL'.
+    Unified Microsoft 365 Campaign Inbox Monitor (throttled to 90s unless force=True).
+    Scans primary executive & operations mailboxes for:
+      1. Hard Bounces / NDRs -> marks BOUNCED + DO_NOT_EMAIL
+      2. Explicit Opt-Out Replies -> marks UNSUBSCRIBED + EmailSuppressionList + DO_NOT_EMAIL
+      3. Staff-Turnover Auto-Replies -> logs [CAMPAIGN AUTO-REPLY] with replacement contact + Telegram notice
+      4. Standard Vacation Out-of-Office -> logs quiet [OUT OF OFFICE] note
+      5. Direct Human Replies -> marks REPLIED + Leads 'Engaged' (Critical) + Telegram alert
     """
     global _LAST_BOUNCE_SYNC_TS
+    import time
+    import hashlib
+    from core.services.notification_service import _is_testing_mode
+
+    empty_res = {
+        'bounced_count': 0,
+        'bounced_emails': [],
+        'replied_count': 0,
+        'replied_emails': [],
+        'unsubscribed_count': 0,
+        'auto_reply_count': 0,
+    }
     if current_app and current_app.config.get('TESTING') and not force:
-        return {'bounced_count': 0, 'bounced_emails': []}
+        return dict(empty_res)
     now_ts = time.time()
     if not force and (now_ts - _LAST_BOUNCE_SYNC_TS) < 90.0:
-        return {'bounced_count': 0, 'bounced_emails': []}
+        return dict(empty_res)
     _LAST_BOUNCE_SYNC_TS = now_ts
 
     cfg = current_app.config if current_app else os.environ
@@ -11194,8 +11253,9 @@ def sync_campaign_bounces_from_graph(conn, force: bool = False) -> dict:
     tenant_id = (cfg.get("GRAPH_TENANT_ID") if hasattr(cfg, 'get') else None) or os.environ.get("GRAPH_TENANT_ID") or os.environ.get("GRAPH_API_PROD_TENANT_ID")
     user_id = (cfg.get("GRAPH_USER_ID") if hasattr(cfg, 'get') else None) or os.environ.get("GRAPH_USER_ID") or "hdominguez@hwbcleaning.com"
     if not all([client_id, client_secret, tenant_id]):
-        return {'bounced_count': 0, 'bounced_emails': []}
+        return dict(empty_res)
 
+    msgs = []
     try:
         import msal
         import requests as _req
@@ -11207,25 +11267,51 @@ def sync_campaign_bounces_from_graph(conn, force: bool = False) -> dict:
         tok_res = msal_app.acquire_token_for_client(scopes=["https://graph.microsoft.com/.default"])
         access_tok = tok_res.get("access_token")
         if not access_tok:
-            return {'bounced_count': 0, 'bounced_emails': []}
-        inbox_url = (
-            f"https://graph.microsoft.com/v1.0/users/{user_id}/mailFolders/Inbox/messages"
-            "?$top=30&$orderby=receivedDateTime%20desc&$select=receivedDateTime,subject,from,bodyPreview"
-        )
-        resp = _req.get(inbox_url, headers={"Authorization": f"Bearer {access_tok}"}, timeout=5)
-        if resp.status_code != 200:
-            return {'bounced_count': 0, 'bounced_emails': []}
-        msgs = resp.json().get("value") or []
+            return dict(empty_res)
+
+        mailboxes = [user_id]
+        extra_mb = os.environ.get("GRAPH_SECONDARY_INBOX", "mrondinella@hwbcleaning.com").strip()
+        if extra_mb and extra_mb.lower() != user_id.lower() and not (current_app and current_app.config.get('TESTING')):
+            mailboxes.append(extra_mb)
+
+        seen_graph_ids = set()
+        for mb in mailboxes:
+            inbox_url = (
+                f"https://graph.microsoft.com/v1.0/users/{mb}/mailFolders/Inbox/messages"
+                "?$top=35&$orderby=receivedDateTime%20desc"
+                "&$select=id,internetMessageId,receivedDateTime,subject,from,bodyPreview"
+            )
+            resp = _req.get(inbox_url, headers={"Authorization": f"Bearer {access_tok}"}, timeout=6)
+            if resp.status_code != 200:
+                continue
+            for item in (resp.json().get("value") or []):
+                dedup_key = str(item.get("internetMessageId") or item.get("id") or "")
+                if dedup_key and dedup_key in seen_graph_ids:
+                    continue
+                if dedup_key:
+                    seen_graph_ids.add(dedup_key)
+                msgs.append(item)
     except Exception:
-        return {'bounced_count': 0, 'bounced_emails': []}
+        return dict(empty_res)
+
+    if not msgs:
+        return dict(empty_res)
 
     ndr_candidates = {}
+    inbound_by_sender = {}
     email_pat = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')
+    phone_pat = re.compile(r'(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}')
+
     for m in msgs:
         subj = str(m.get("subject") or "")
         subj_low = subj.lower()
-        sender_addr = str(((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower()
-        preview = str(m.get("bodyPreview") or "")
+        sender_addr = str(((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").strip().lower()
+        sender_name = str(((m.get("from") or {}).get("emailAddress") or {}).get("name") or "").strip()
+        preview = str(m.get("bodyPreview") or "").strip()
+        rec_iso = str(m.get("receivedDateTime") or "").strip()
+        raw_mid = str(m.get("internetMessageId") or m.get("id") or f"{sender_addr}:{rec_iso}:{subj[:30]}")
+        short_mid = hashlib.sha256(raw_mid.encode("utf-8")).hexdigest()[:12]
+
         is_ndr = (
             subj_low.startswith("undeliverable:")
             or "delivery has failed" in subj_low
@@ -11235,80 +11321,334 @@ def sync_campaign_bounces_from_graph(conn, force: bool = False) -> dict:
             or "postmaster@" in sender_addr
             or "mailer-daemon@" in sender_addr
         )
-        if not is_ndr:
+        if is_ndr:
+            for found_addr in email_pat.findall(f"{subj} {preview}"):
+                addr_low = found_addr.strip().lower()
+                if not addr_low.endswith("@hwbcleaning.com") and "onmicrosoft.com" not in addr_low:
+                    ndr_candidates[addr_low] = subj[:120]
             continue
-        for found_addr in email_pat.findall(f"{subj} {preview}"):
-            addr_low = found_addr.strip().lower()
-            if not addr_low.endswith("@hwbcleaning.com") and "onmicrosoft.com" not in addr_low:
-                ndr_candidates[addr_low] = subj[:120]
 
-    if not ndr_candidates:
-        return {'bounced_count': 0, 'bounced_emails': []}
+        if (
+            not sender_addr
+            or "@" not in sender_addr
+            or sender_addr.endswith("@hwbcleaning.com")
+            or "onmicrosoft.com" in sender_addr
+            or sender_addr.startswith("no-reply@")
+            or sender_addr.startswith("do-not-reply@")
+            or sender_addr.startswith("noreply@")
+        ):
+            continue
+
+        inbound_by_sender.setdefault(sender_addr, []).append({
+            "sender_addr": sender_addr,
+            "sender_name": sender_name,
+            "subject": subj,
+            "preview": preview,
+            "received_iso": rec_iso,
+            "short_mid": short_mid,
+        })
 
     bounced_list = []
+    replied_list = []
+    unsub_count = 0
+    auto_reply_count = 0
     affected_cids = set()
+    dirty = False
+
     with conn.cursor() as cur:
         _ensure_campaign_recipients_reversible_columns(cur)
-        cur.execute('''
-            SELECT id, campaign_id, lead_id, outbox_id, LOWER(TRIM(recipient_email)) AS em
-            FROM "CampaignRecipients"
-            WHERE LOWER(TRIM(recipient_email)) = ANY(%s)
-              AND sent_at IS NOT NULL
-              AND COALESCE(status, '') NOT IN ('BOUNCED', 'RETURNED');
-        ''', (list(ndr_candidates.keys()),))
-        matched_rows = cur.fetchall()
-        for r in matched_rows:
-            rid = r['id'] if isinstance(r, dict) else r[0]
-            cid = r['campaign_id'] if isinstance(r, dict) else r[1]
-            lid = r['lead_id'] if isinstance(r, dict) else r[2]
-            oid = r['outbox_id'] if isinstance(r, dict) else r[3]
-            em = r['em'] if isinstance(r, dict) else r[4]
-            reason_txt = ndr_candidates.get(em, "Returned Undeliverable (Bounce)")
+
+        # 1. Process Hard Bounces / NDRs
+        if ndr_candidates:
             cur.execute('''
-                UPDATE "CampaignRecipients"
-                SET status = 'BOUNCED', skip_reason = %s, updated_at = CURRENT_TIMESTAMP
-                WHERE id = %s;
-            ''', (reason_txt, rid))
-            if oid:
-                cur.execute("UPDATE \"PendingOutbox\" SET status = 'BOUNCED' WHERE id = %s;", (oid,))
-            if lid:
+                SELECT id, campaign_id, lead_id, outbox_id, LOWER(TRIM(recipient_email)) AS em
+                FROM "CampaignRecipients"
+                WHERE LOWER(TRIM(recipient_email)) = ANY(%s)
+                  AND sent_at IS NOT NULL
+                  AND COALESCE(status, '') NOT IN ('BOUNCED', 'RETURNED');
+            ''', (list(ndr_candidates.keys()),))
+            matched_rows = cur.fetchall()
+            for r in matched_rows:
+                rid = r['id'] if isinstance(r, dict) else r[0]
+                cid = r['campaign_id'] if isinstance(r, dict) else r[1]
+                lid = r['lead_id'] if isinstance(r, dict) else r[2]
+                oid = r['outbox_id'] if isinstance(r, dict) else r[3]
+                em = r['em'] if isinstance(r, dict) else r[4]
+                reason_txt = ndr_candidates.get(em, "Returned Undeliverable (Bounce)")
                 cur.execute('''
-                    UPDATE "Leads"
-                    SET email_hygiene_status = 'DO_NOT_EMAIL', updated_at = CURRENT_TIMESTAMP
+                    UPDATE "CampaignRecipients"
+                    SET status = 'BOUNCED', skip_reason = %s, updated_at = CURRENT_TIMESTAMP
                     WHERE id = %s;
-                ''', (lid,))
-                cur.execute('''
-                    INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
-                    VALUES (%s, 'Lead', 'Email Bounced', %s);
-                ''', (lid, f"Outbound email to {em} returned undeliverable ({reason_txt}). Marked DO_NOT_EMAIL."))
-            if cid:
-                affected_cids.add(int(cid))
-            bounced_list.append(em)
+                ''', (reason_txt, rid))
+                if oid:
+                    cur.execute("UPDATE \"PendingOutbox\" SET status = 'BOUNCED' WHERE id = %s;", (oid,))
+                if lid:
+                    cur.execute('''
+                        UPDATE "Leads"
+                        SET email_hygiene_status = 'DO_NOT_EMAIL', updated_at = CURRENT_TIMESTAMP
+                        WHERE id = %s;
+                    ''', (lid,))
+                    cur.execute('''
+                        INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
+                        VALUES (%s, 'Lead', 'Email Bounced', %s);
+                    ''', (lid, f"Outbound email to {em} returned undeliverable ({reason_txt}). Marked DO_NOT_EMAIL."))
+                if cid:
+                    affected_cids.add(int(cid))
+                bounced_list.append(em)
+                dirty = True
+
+        # 2. Process Replies, Opt-Outs & Auto-Replies from Enrolled Campaign Recipients
+        if inbound_by_sender:
+            cur.execute('''
+                SELECT id, campaign_id, lead_id, facility_name, LOWER(TRIM(recipient_email)) AS em, sent_at, status
+                FROM "CampaignRecipients"
+                WHERE LOWER(TRIM(recipient_email)) = ANY(%s)
+                  AND sent_at IS NOT NULL
+                ORDER BY sent_at DESC, id DESC;
+            ''', (list(inbound_by_sender.keys()),))
+            recip_map = {}
+            for r in cur.fetchall():
+                em_key = r['em'] if isinstance(r, dict) else r[4]
+                if em_key not in recip_map:
+                    recip_map[em_key] = r
+
+            for em_key, r in recip_map.items():
+                rid = r['id'] if isinstance(r, dict) else r[0]
+                cid = r['campaign_id'] if isinstance(r, dict) else r[1]
+                lid = r['lead_id'] if isinstance(r, dict) else r[2]
+                fac_name = (r['facility_name'] if isinstance(r, dict) else r[3]) or "Commercial Facility"
+                sent_at_val = r['sent_at'] if isinstance(r, dict) else r[5]
+
+                for msg_item in inbound_by_sender.get(em_key, []):
+                    # Verify message arrived after campaign email was sent (allow 90s clock skew)
+                    if sent_at_val and msg_item["received_iso"]:
+                        try:
+                            iso_clean = msg_item["received_iso"].replace("Z", "+00:00")
+                            rec_dt = datetime.datetime.fromisoformat(iso_clean)
+                            s_dt = sent_at_val if getattr(sent_at_val, "tzinfo", None) else sent_at_val.replace(tzinfo=datetime.timezone.utc)
+                            if (rec_dt - s_dt).total_seconds() < -90.0:
+                                continue
+                        except Exception:
+                            pass
+
+                    marker = f"[MSGID:{msg_item['short_mid']}]"
+                    if lid:
+                        cur.execute(
+                            'SELECT 1 FROM "GlobalActivities" WHERE parent_id = %s AND parent_type = \'Lead\' AND description LIKE %s LIMIT 1;',
+                            (lid, f"%{marker}%"),
+                        )
+                        if cur.fetchone():
+                            continue
+
+                    subj_txt = msg_item["subject"]
+                    prev_txt = re.sub(r'\s+', ' ', msg_item["preview"]).strip()
+                    combined_low = f"{subj_txt} {prev_txt}".lower()
+
+                    is_auto = (
+                        subj_low_check := subj_txt.lower()
+                    ) and (
+                        subj_low_check.startswith("automatic reply:")
+                        or subj_low_check.startswith("auto-reply:")
+                        or subj_low_check.startswith("autoreply:")
+                        or subj_low_check.startswith("out of office")
+                        or "automatic reply" in subj_low_check
+                    )
+                    is_turnover = any(
+                        phrase in combined_low
+                        for phrase in (
+                            "no longer with",
+                            "no longer at",
+                            "no longer employed",
+                            "former director",
+                            "has left",
+                            "left our location",
+                        )
+                    )
+                    is_opt_out = (not is_auto) and any(
+                        phrase in combined_low
+                        for phrase in (
+                            "unsubscribe",
+                            "remove me",
+                            "remove my email",
+                            "stop emailing",
+                            "take me off",
+                            "opt out",
+                            "do not email",
+                        )
+                    )
+
+                    if is_opt_out:
+                        cur.execute('''
+                            INSERT INTO "EmailSuppressionList" (email_lower, reason, source)
+                            VALUES (%s, 'UNSUBSCRIBED', 'INBOX_REPLY_OPT_OUT')
+                            ON CONFLICT (email_lower) DO NOTHING;
+                        ''', (em_key,))
+                        cur.execute('''
+                            UPDATE "CampaignRecipients"
+                            SET status = 'UNSUBSCRIBED', updated_at = CURRENT_TIMESTAMP
+                            WHERE id = %s;
+                        ''', (rid,))
+                        if lid:
+                            cur.execute('''
+                                UPDATE "Leads"
+                                SET status = CASE WHEN is_dnc = TRUE OR status = 'Do Not Call (DNC)' THEN 'Do Not Call (DNC)' ELSE 'Unsubscribed' END,
+                                    campaign_ready = FALSE,
+                                    email_hygiene_status = 'DO_NOT_EMAIL',
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE id = %s;
+                            ''', (lid,))
+                            cur.execute('''
+                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
+                                VALUES (%s, 'Lead', 'Unsubscribed', %s);
+                            ''', (lid, f"Recipient {em_key} replied requesting opt-out ('{prev_txt[:160]}'). Marked Unsubscribed & DO_NOT_EMAIL. {marker}"))
+                        if cid:
+                            affected_cids.add(int(cid))
+                        unsub_count += 1
+                        dirty = True
+
+                    elif is_turnover:
+                        alt_emails = [
+                            a.lower() for a in email_pat.findall(prev_txt)
+                            if a.lower() != em_key and not a.lower().endswith("@hwbcleaning.com")
+                        ]
+                        alt_phones = phone_pat.findall(prev_txt)
+                        alt_hint = ""
+                        if alt_emails or alt_phones:
+                            alt_hint = f" Suggested replacement: {', '.join(alt_emails + alt_phones)}."
+                        if lid:
+                            cur.execute('''
+                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, outcome, description)
+                                VALUES (%s, 'Lead', 'Note', 'Contact Change Notice', %s);
+                            ''', (lid, f"[CAMPAIGN AUTO-REPLY] Staff change reply from {em_key}:{alt_hint} Excerpt: '{prev_txt[:220]}' {marker}"))
+                        auto_reply_count += 1
+                        dirty = True
+                        if not _is_testing_mode():
+                            try:
+                                import requests as _req
+                                tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+                                ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
+                                if tg_tok and ceo_cid:
+                                    _req.post(
+                                        f"https://api.telegram.org/bot{tg_tok}/sendMessage",
+                                        json={
+                                            "chat_id": int(ceo_cid),
+                                            "text": (
+                                                f"🔄 *CAMPAIGN CONTACT CHANGE AUTO-REPLY*\n"
+                                                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                                                f"• *Facility:* {fac_name}\n"
+                                                f"• *Old Email:* `{em_key}`\n"
+                                                f"• *Replacement:* `{', '.join(alt_emails) or 'See note'}`\n"
+                                                f"• *Message:* {prev_txt[:180]}"
+                                            ),
+                                            "parse_mode": "Markdown",
+                                            "disable_web_page_preview": True,
+                                        },
+                                        timeout=4,
+                                    )
+                            except Exception:
+                                pass
+
+                    elif is_auto:
+                        if lid:
+                            cur.execute('''
+                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
+                                VALUES (%s, 'Lead', 'Note', %s);
+                            ''', (lid, f"[OUT OF OFFICE] Automatic reply from {em_key}: '{prev_txt[:200]}' {marker}"))
+                        auto_reply_count += 1
+                        dirty = True
+
+                    else:
+                        cur.execute('''
+                            UPDATE "CampaignRecipients"
+                            SET status = CASE WHEN status = 'WALKTHROUGH_BOOKED' THEN status ELSE 'REPLIED' END,
+                                updated_at = CURRENT_TIMESTAMP
+                            WHERE id = %s;
+                        ''', (rid,))
+                        if lid:
+                            cur.execute('''
+                                UPDATE "Leads"
+                                SET status = CASE WHEN status IN ('New', 'NEW', 'In Campaign', 'Contacted') OR status IS NULL THEN 'Engaged' ELSE status END,
+                                    priority_level = 'Critical',
+                                    engaged_at = COALESCE(engaged_at, CURRENT_TIMESTAMP),
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE id = %s;
+                            ''', (lid,))
+                            cur.execute('''
+                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, outcome, description)
+                                VALUES (%s, 'Lead', 'Email Received', 'Campaign Reply', %s);
+                            ''', (lid, f"[CAMPAIGN REPLY] Inbound email from {msg_item['sender_name'] or em_key} <{em_key}> — Subject: '{subj_txt[:100]}' — '{prev_txt[:240]}' {marker}"))
+                        if cid:
+                            affected_cids.add(int(cid))
+                        replied_list.append(em_key)
+                        dirty = True
+                        if not _is_testing_mode():
+                            try:
+                                import requests as _req
+                                tg_tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+                                ceo_cid = os.environ.get('TELEGRAM_CHAT_ID', '8564340073').split(',')[0].strip()
+                                if tg_tok and ceo_cid:
+                                    _req.post(
+                                        f"https://api.telegram.org/bot{tg_tok}/sendMessage",
+                                        json={
+                                            "chat_id": int(ceo_cid),
+                                            "text": (
+                                                f"💬 *CAMPAIGN EMAIL REPLY RECEIVED*\n"
+                                                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                                                f"• *Facility:* {fac_name}\n"
+                                                f"• *From:* {msg_item['sender_name'] or em_key} (`{em_key}`)\n"
+                                                f"• *Subject:* {subj_txt[:90]}\n"
+                                                f"• *Preview:* {prev_txt[:200]}"
+                                            ),
+                                            "parse_mode": "Markdown",
+                                            "disable_web_page_preview": True,
+                                        },
+                                        timeout=4,
+                                    )
+                            except Exception:
+                                pass
 
         for cid in affected_cids:
             sync_campaign_telemetry_counts(cur, cid)
-    if bounced_list:
+
+    if dirty:
         conn.commit()
-    return {'bounced_count': len(bounced_list), 'bounced_emails': bounced_list}
+
+    return {
+        'bounced_count': len(bounced_list),
+        'bounced_emails': bounced_list,
+        'replied_count': len(replied_list),
+        'replied_emails': replied_list,
+        'unsubscribed_count': unsub_count,
+        'auto_reply_count': auto_reply_count,
+    }
 
 
 @crm_api_bp.route('/api/v1/marketing/outbox/sync-bounces', methods=['POST'])
 @login_required
 def api_marketing_sync_bounces():
-    """On-demand Microsoft 365 Inbox NDR bounce check for the Outbox status board."""
+    """On-demand Microsoft 365 Campaign Inbox check (replies, auto-replies, opt-outs, and bounces)."""
     if not (current_user.has_permission('outbox', 'view') or current_user.has_permission('campaigns', 'view')):
         return log_and_abort_abac('outbox', 'view')
     conn = None
     try:
         conn = get_db(current_app.config.get('DATABASE_URL'))
         res = sync_campaign_bounces_from_graph(conn, force=True)
+        parts = []
+        if res.get('replied_count'):
+            parts.append(f"{res['replied_count']} reply(ies)")
+        if res.get('auto_reply_count'):
+            parts.append(f"{res['auto_reply_count']} auto-reply note(s)")
+        if res.get('unsubscribed_count'):
+            parts.append(f"{res['unsubscribed_count']} opt-out(s)")
+        if res.get('bounced_count'):
+            parts.append(f"{res['bounced_count']} bounce(s)")
         return jsonify({
             'status': 'success',
             **res,
             'message': (
-                f"Found and marked {res['bounced_count']} returned/bounced email(s)."
-                if res['bounced_count']
-                else "Checked Microsoft 365 Inbox — 0 returned or bounced emails."
+                f"Synced Microsoft 365 Inbox: {', '.join(parts)}."
+                if parts
+                else "Checked Microsoft 365 Inbox — 0 new campaign replies or bounces."
             ),
         })
     except Exception as e:

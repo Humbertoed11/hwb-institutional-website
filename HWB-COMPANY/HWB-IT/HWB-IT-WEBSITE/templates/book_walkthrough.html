@@ -1,0 +1,680 @@
+{% extends "base.html" %}
+
+{% block title %}Schedule On-Site Walkthrough | HWB Cleaning Services LLC{% endblock %}
+{% block meta_description %}Pick an open weekday time for a brief, no-obligation facility walkthrough and written backup cleaning quote with Humberto Dominguez.{% endblock %}
+
+{% block content %}
+<style>
+    .hwb-book-wrap {
+        max-width: 100vw;
+        overflow-x: hidden;
+        background: #f8fafc;
+        padding: 3.25rem 1rem 5rem 1rem;
+        min-height: 76vh;
+    }
+    .hwb-book-shell {
+        max-width: 780px;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+        padding: 2rem 2rem 2.25rem 2rem;
+    }
+    .hwb-book-eyebrow {
+        display: inline-block;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+        border-radius: 6px;
+        padding: 0.25rem 0.65rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        margin-bottom: 0.75rem;
+    }
+    .hwb-book-h1 {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.25;
+        margin: 0 0 0.5rem 0;
+        letter-spacing: -0.02em;
+    }
+    .hwb-book-sub {
+        font-size: 0.96rem;
+        color: #475569;
+        line-height: 1.55;
+        margin: 0 0 1.35rem 0;
+    }
+    .hwb-prefill-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.9rem 1.1rem;
+        margin-bottom: 1.35rem;
+    }
+    .hwb-prefill-info {
+        font-size: 0.9rem;
+        color: #1e293b;
+        line-height: 1.45;
+    }
+    .hwb-prefill-info strong {
+        color: #0f172a;
+        font-weight: 700;
+    }
+    .hwb-btn-compact {
+        height: 36px;
+        padding: 0 0.9rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #1e293b;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .hwb-btn-compact:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+    }
+    .hwb-btn-primary {
+        height: 40px;
+        padding: 0 1.4rem;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border: 1px solid #1d4ed8;
+        background: #2563eb;
+        color: #ffffff;
+        width: 100%;
+        transition: background 0.15s ease;
+    }
+    .hwb-btn-primary:hover:not(:disabled) {
+        background: #1d4ed8;
+    }
+    .hwb-btn-primary:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+    .hwb-day-tabs {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin-bottom: 1.1rem;
+    }
+    .hwb-day-tab {
+        min-height: 62px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #1e293b;
+        padding: 0.45rem 0.35rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .hwb-day-tab:hover {
+        border-color: #2563eb;
+        background: #f8fafc;
+    }
+    .hwb-day-tab.is-active {
+        border-color: #2563eb;
+        background: #eff6ff;
+        color: #1e3a8a;
+        box-shadow: 0 0 0 1px #2563eb;
+    }
+    .hwb-day-wk {
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    .hwb-day-tab.is-active .hwb-day-wk {
+        color: #1d4ed8;
+    }
+    .hwb-day-md {
+        font-size: 0.92rem;
+        font-weight: 800;
+        margin-top: 2px;
+    }
+    .hwb-day-cnt {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: #15803d;
+        margin-top: 2px;
+    }
+    .hwb-day-cnt.is-full {
+        color: #94a3b8;
+    }
+    .hwb-slots-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+        gap: 0.55rem;
+        margin-bottom: 1.35rem;
+    }
+    .hwb-slot-btn {
+        height: 40px;
+        border-radius: 6px;
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0 0.65rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition: all 0.14s ease;
+    }
+    .hwb-slot-btn:hover:not(:disabled) {
+        border-color: #2563eb;
+        background: #eff6ff;
+    }
+    .hwb-slot-btn.is-selected {
+        border-color: #1d4ed8;
+        background: #2563eb;
+        color: #ffffff;
+    }
+    .hwb-slot-btn:disabled {
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+        color: #94a3b8;
+        cursor: not-allowed;
+        text-decoration: line-through;
+    }
+    .hwb-route-tag {
+        font-size: 0.66rem;
+        font-weight: 700;
+        background: #dcfce7;
+        color: #166534;
+        padding: 1px 5px;
+        border-radius: 4px;
+    }
+    .hwb-slot-btn.is-selected .hwb-route-tag {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+    }
+    .sigma-form-container .hwb-field-group {
+        margin-bottom: 0.9rem;
+    }
+    .sigma-form-container label {
+        display: block;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 0.3rem;
+    }
+    .sigma-form-container .sigma-input {
+        width: 100%;
+        min-height: 40px;
+        padding: 0.5rem 0.75rem;
+        font-size: 16px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        color: #0f172a;
+        background: #ffffff;
+        box-sizing: border-box;
+    }
+    .sigma-row-75-25 {
+        display: grid;
+        grid-template-columns: 3fr 1fr;
+        gap: 0.75rem;
+    }
+    .hwb-two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+    }
+    .hwb-booked-banner {
+        background: #ecfdf5;
+        border: 1.5px solid #6ee7b7;
+        border-radius: 8px;
+        padding: 1rem 1.15rem;
+        margin-bottom: 1.25rem;
+        color: #065f46;
+        font-size: 0.92rem;
+        line-height: 1.5;
+    }
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+    }
+    @media (max-width: 640px) {
+        .hwb-book-shell {
+            padding: 1.35rem 1.1rem 1.6rem 1.1rem;
+        }
+        .hwb-day-tabs {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .sigma-row-75-25, .hwb-two-col {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<section class="hwb-book-wrap">
+    <div class="hwb-book-shell">
+        <span class="hwb-book-eyebrow">15-Minute On-Site Visit · No Obligation</span>
+        <h1 class="hwb-book-h1">Schedule Facility Walkthrough &amp; Written Backup Quote</h1>
+        <p class="hwb-book-sub">
+            Pick an open weekday time with <strong>Humberto Dominguez</strong> (Owner &amp; Operator, HWB Cleaning Services LLC) to review rooms, floors, restrooms, and nightly lock-up priorities.
+        </p>
+
+        {% if booking_ctx.preferred_date and booking_ctx.preferred_time %}
+        <div class="hwb-booked-banner" id="existing-booking-banner">
+            <strong>Current Confirmed Walkthrough:</strong>
+            {{ booking_ctx.preferred_date }} at {{ booking_ctx.preferred_time }} Central Time.
+            Select another slot below only if rescheduling is needed.
+        </div>
+        {% endif %}
+
+        {% set has_prefill = booking_ctx.facility_name and booking_ctx.contact_name and booking_ctx.contact_email %}
+        {% if has_prefill %}
+        <div class="hwb-prefill-bar" id="prefill-summary-bar">
+            <div class="hwb-prefill-info">
+                <strong id="summary-facility">{{ booking_ctx.facility_name }}</strong>
+                {% if booking_ctx.city %}<span> · {{ booking_ctx.city }}, {{ booking_ctx.state }}</span>{% endif %}<br />
+                <span>{{ booking_ctx.contact_name }} · {{ booking_ctx.contact_email }}{% if booking_ctx.contact_phone %} · {{ booking_ctx.contact_phone }}{% endif %}</span>
+            </div>
+            <button type="button" class="hwb-btn-compact" id="toggle-notes-btn">
+                Add Notes
+            </button>
+        </div>
+        {% endif %}
+
+        <!-- Confirmation Screen (Shown After Booking) -->
+        <div id="booking-confirmed-panel" style="display: none; background: #ecfdf5; border: 1.5px solid #6ee7b7; border-radius: 10px; padding: 1.75rem 1.5rem; text-align: center; margin-bottom: 1rem;">
+            <h2 style="font-size: 1.35rem; font-weight: 800; color: #065f46; margin: 0 0 0.5rem 0;">
+                Walkthrough Confirmed
+            </h2>
+            <p id="confirmed-summary-text" style="font-size: 0.96rem; color: #047857; margin: 0 0 1.15rem 0; line-height: 1.55;"></p>
+            <button type="button" class="hwb-btn-compact" id="reschedule-again-btn">
+                Pick a Different Time
+            </button>
+        </div>
+
+        <form id="hwb-walkthrough-book-form" class="sigma-form-container" novalidate>
+            <!-- Step 1: Live Weekday & Slot Picker -->
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; gap: 0.5rem; flex-wrap: wrap;">
+                <span style="font-size: 0.88rem; font-weight: 700; color: #0f172a;">
+                    1. Choose Weekday &amp; Time (Central Time)
+                </span>
+                <div style="display: inline-flex; gap: 0.4rem;">
+                    <button type="button" class="hwb-btn-compact" id="prev-week-btn" disabled>Earlier</button>
+                    <button type="button" class="hwb-btn-compact" id="next-week-btn">Next Week</button>
+                </div>
+            </div>
+
+            <div id="slots-loading-msg" style="padding: 1.25rem; text-align: center; font-size: 0.9rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; margin-bottom: 1rem;">
+                Loading live calendar times...
+            </div>
+
+            <div id="day-tabs-container" class="hwb-day-tabs" style="display: none;"></div>
+            <div id="time-slots-container" class="hwb-slots-grid" style="display: none;"></div>
+
+            {% if not has_prefill %}
+            <!-- Contact Intake Fields (Shown ONLY on un-tokenized direct /book visits) -->
+            <div id="contact-fields-panel" style="border-top: 1px solid #e2e8f0; padding-top: 1.1rem; margin-top: 0.5rem; margin-bottom: 0.9rem;">
+                <div class="sigma-row-75-25 hwb-field-group">
+                    <div>
+                        <label for="bk-facility-name">School or Facility Name</label>
+                        <input type="text" id="bk-facility-name" name="facility_name" class="sigma-input" value="" required />
+                    </div>
+                    <div>
+                        <label for="bk-city">City</label>
+                        <input type="text" id="bk-city" name="city" class="sigma-input" value="" placeholder="Plano" />
+                    </div>
+                </div>
+
+                <div class="hwb-two-col hwb-field-group">
+                    <div>
+                        <label for="bk-contact-name">Your Name</label>
+                        <input type="text" id="bk-contact-name" name="contact_name" class="sigma-input" value="" required />
+                    </div>
+                    <div>
+                        <label for="bk-contact-phone">Direct Phone Number</label>
+                        <input type="tel" id="bk-contact-phone" name="contact_phone" class="sigma-input" value="" placeholder="(214) 555-0199" />
+                    </div>
+                </div>
+
+                <div class="hwb-two-col hwb-field-group">
+                    <div>
+                        <label for="bk-contact-email">Work Email (For Calendar Invite)</label>
+                        <input type="email" id="bk-contact-email" name="contact_email" class="sigma-input" value="" required />
+                    </div>
+                    <div>
+                        <label for="bk-address">Street Address</label>
+                        <input type="text" id="bk-address" name="address" class="sigma-input" value="" placeholder="1050 Gee Rd" />
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Visit Notes Only (Expandable on pre-filled campaign links; zero ability to alter CRM contact details) -->
+            <div id="notes-only-panel" class="hwb-field-group" style="{% if has_prefill %}display: none; border-top: 1px solid #e2e8f0; padding-top: 1rem; margin-top: 0.4rem;{% endif %} margin-bottom: 1rem;">
+                <label for="bk-visit-notes">Check-In Instructions or Priority Areas (Optional)</label>
+                <textarea id="bk-visit-notes" name="visit_notes" class="sigma-input" rows="2" placeholder="Front desk check-in instructions, keypad notes, or rooms to focus on..."></textarea>
+            </div>
+
+            <!-- Unchecked Optional SMS Reminder Box -->
+            <div style="display: flex; align-items: flex-start; gap: 0.55rem; margin-bottom: 1.1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.7rem 0.85rem;">
+                <input type="checkbox" id="bk-sms-consent" name="sms_consent" value="1" style="margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0;" />
+                <label for="bk-sms-consent" style="margin: 0; font-size: 0.78rem; font-weight: 500; color: #475569; line-height: 1.45;">
+                    Optional: Send appointment confirmation and arrival updates by text message to the phone number listed. Consent is not required to schedule. Message and data rates may apply; reply STOP to opt out.
+                </label>
+            </div>
+
+            <!-- Bot Honeypot -->
+            <div aria-hidden="true" style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
+                <label for="bk-website-hp" class="sr-only">Company Website</label>
+                <input type="text" id="bk-website-hp" name="website_url_hp" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <div id="book-error-box" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.86rem; font-weight: 600; margin-bottom: 0.9rem;"></div>
+
+            <button type="submit" class="hwb-btn-primary" id="confirm-slot-submit-btn" disabled>
+                Select a Time Slot Above
+            </button>
+
+            <div style="margin-top: 0.9rem; text-align: center; font-size: 0.8rem; color: #64748b;">
+                Need an evening walkthrough or immediate phone quote? Call Humberto directly at <a href="tel:2145860257" style="color: #2563eb; font-weight: 700; text-decoration: none;">(214) 586-0257</a>.
+            </div>
+        </form>
+    </div>
+</section>
+
+<script>
+(function () {
+    const trackingToken = {{ (booking_ctx.tracking_token or '') | tojson }};
+    const hasPrefill = {{ (True if (booking_ctx.facility_name and booking_ctx.contact_name and booking_ctx.contact_email) else False) | tojson }};
+    let calendarDays = [];
+    let activeDayIndex = 0;
+    let selectedDate = "";
+    let selectedTime = "";
+    let prevStartDate = "";
+    let nextStartDate = "";
+    let clickConfirmed = false;
+
+    // Two-step real-browser confirmation (blocks mail-server link scanners)
+    function fireHumanClickConfirmation() {
+        if (clickConfirmed || !trackingToken) return;
+        if (navigator.webdriver === true) return;
+        if (document.visibilityState !== "visible") return;
+        clickConfirmed = true;
+        fetch("/api/v1/marketing/track/click/" + encodeURIComponent(trackingToken) + "/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ visible: true, webdriver: Boolean(navigator.webdriver) }),
+            keepalive: true
+        }).catch(function () {});
+    }
+
+    if (trackingToken) {
+        if (document.visibilityState === "visible") {
+            setTimeout(fireHumanClickConfirmation, 300);
+        } else {
+            document.addEventListener("visibilitychange", function () {
+                if (document.visibilityState === "visible") {
+                    setTimeout(fireHumanClickConfirmation, 250);
+                }
+            }, { once: true });
+        }
+    }
+
+    const toggleNotesBtn = document.getElementById("toggle-notes-btn");
+    const notesPanel = document.getElementById("notes-only-panel");
+    if (toggleNotesBtn && notesPanel) {
+        toggleNotesBtn.addEventListener("click", function () {
+            const hidden = notesPanel.style.display === "none";
+            notesPanel.style.display = hidden ? "block" : "none";
+            toggleNotesBtn.textContent = hidden ? "Hide Notes" : "Add Notes";
+            if (hidden) {
+                const notesBox = document.getElementById("bk-visit-notes");
+                if (notesBox) notesBox.focus();
+            }
+        });
+    }
+
+    const dayTabsEl = document.getElementById("day-tabs-container");
+    const slotsGridEl = document.getElementById("time-slots-container");
+    const loadingEl = document.getElementById("slots-loading-msg");
+    const submitBtn = document.getElementById("confirm-slot-submit-btn");
+    const errBox = document.getElementById("book-error-box");
+    const prevBtn = document.getElementById("prev-week-btn");
+    const nextBtn = document.getElementById("next-week-btn");
+    const formEl = document.getElementById("hwb-walkthrough-book-form");
+    const confirmedPanel = document.getElementById("booking-confirmed-panel");
+    const confirmedText = document.getElementById("confirmed-summary-text");
+    const rescheduleBtn = document.getElementById("reschedule-again-btn");
+
+    function showError(msg) {
+        if (!msg) {
+            errBox.style.display = "none";
+            errBox.textContent = "";
+            return;
+        }
+        errBox.textContent = msg;
+        errBox.style.display = "block";
+    }
+
+    function updateSubmitLabel() {
+        if (selectedDate && selectedTime) {
+            const dayObj = calendarDays.find(function (d) { return d.date === selectedDate; });
+            const dayLabel = dayObj ? (dayObj.weekday_short + ", " + dayObj.month_day) : selectedDate;
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Confirm Walkthrough: " + dayLabel + " at " + selectedTime + " CT";
+        } else {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Select a Time Slot Above";
+        }
+    }
+
+    function renderSlotsForActiveDay() {
+        slotsGridEl.innerHTML = "";
+        const day = calendarDays[activeDayIndex];
+        if (!day || !day.slots || !day.slots.length) {
+            slotsGridEl.innerHTML = '<div style="grid-column: 1 / -1; padding: 1rem; color: #64748b; text-align: center;">No open times on this day. Please pick another weekday.</div>';
+            return;
+        }
+        day.slots.forEach(function (slot) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "hwb-slot-btn" + (selectedDate === day.date && selectedTime === slot.time_12h ? " is-selected" : "");
+            btn.disabled = !slot.available;
+            const timeSpan = document.createElement("span");
+            timeSpan.textContent = slot.time_12h;
+            btn.appendChild(timeSpan);
+            if (slot.available && slot.route_match) {
+                const badge = document.createElement("span");
+                badge.className = "hwb-route-tag";
+                badge.textContent = "Nearby";
+                btn.appendChild(badge);
+            }
+            btn.addEventListener("click", function () {
+                selectedDate = day.date;
+                selectedTime = slot.time_12h;
+                showError("");
+                renderSlotsForActiveDay();
+                updateSubmitLabel();
+            });
+            slotsGridEl.appendChild(btn);
+        });
+    }
+
+    function renderDayTabs() {
+        dayTabsEl.innerHTML = "";
+        calendarDays.forEach(function (d, idx) {
+            const tab = document.createElement("button");
+            tab.type = "button";
+            tab.className = "hwb-day-tab" + (idx === activeDayIndex ? " is-active" : "");
+            const openCnt = Number(d.open_count || 0);
+            tab.innerHTML =
+                '<span class="hwb-day-wk">' + d.weekday_short + '</span>' +
+                '<span class="hwb-day-md">' + d.month_day + '</span>' +
+                '<span class="hwb-day-cnt' + (openCnt === 0 ? ' is-full' : '') + '">' +
+                (openCnt > 0 ? (openCnt + ' open') : 'Full') + '</span>';
+            tab.addEventListener("click", function () {
+                activeDayIndex = idx;
+                renderDayTabs();
+                renderSlotsForActiveDay();
+            });
+            dayTabsEl.appendChild(tab);
+        });
+    }
+
+    function loadSlots(startDate) {
+        loadingEl.style.display = "block";
+        dayTabsEl.style.display = "none";
+        slotsGridEl.style.display = "none";
+        showError("");
+
+        const baseUrl = trackingToken
+            ? "/api/v1/public/walkthrough-slots/" + encodeURIComponent(trackingToken)
+            : "/api/v1/public/walkthrough-slots";
+        const qs = startDate ? ("?start_date=" + encodeURIComponent(startDate)) : "";
+        fetch(baseUrl + qs)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                loadingEl.style.display = "none";
+                if (data.status !== "success" || !Array.isArray(data.days)) {
+                    showError(data.message || "Unable to load open times. Please call (214) 586-0257.");
+                    return;
+                }
+                calendarDays = data.days;
+                prevStartDate = data.prev_start_date || "";
+                nextStartDate = data.next_start_date || "";
+                prevBtn.disabled = !data.can_go_prev;
+
+                const firstOpenIdx = calendarDays.findIndex(function (d) { return Number(d.open_count || 0) > 0; });
+                activeDayIndex = firstOpenIdx >= 0 ? firstOpenIdx : 0;
+                dayTabsEl.style.display = "grid";
+                slotsGridEl.style.display = "grid";
+                renderDayTabs();
+                renderSlotsForActiveDay();
+                updateSubmitLabel();
+            })
+            .catch(function () {
+                loadingEl.style.display = "none";
+                showError("Network error loading calendar times. Please call (214) 586-0257.");
+            });
+    }
+
+    prevBtn.addEventListener("click", function () {
+        if (prevStartDate) loadSlots(prevStartDate);
+    });
+    nextBtn.addEventListener("click", function () {
+        if (nextStartDate) loadSlots(nextStartDate);
+    });
+
+    if (rescheduleBtn) {
+        rescheduleBtn.addEventListener("click", function () {
+            confirmedPanel.style.display = "none";
+            formEl.style.display = "block";
+            loadSlots("");
+        });
+    }
+
+    formEl.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        showError("");
+        if (!selectedDate || !selectedTime) {
+            showError("Please pick an available weekday and time slot first.");
+            return;
+        }
+        const payload = {
+            preferred_date: selectedDate,
+            preferred_time: selectedTime,
+            visit_notes: document.getElementById("bk-visit-notes").value.trim(),
+            sms_consent: document.getElementById("bk-sms-consent").checked,
+            website_url_hp: document.getElementById("bk-website-hp").value
+        };
+
+        if (!hasPrefill) {
+            const facEl = document.getElementById("bk-facility-name");
+            const nameEl = document.getElementById("bk-contact-name");
+            const emailEl = document.getElementById("bk-contact-email");
+            const phoneEl = document.getElementById("bk-contact-phone");
+            const addrEl = document.getElementById("bk-address");
+            const cityEl = document.getElementById("bk-city");
+            const facVal = facEl ? facEl.value.trim() : "";
+            const nameVal = nameEl ? nameEl.value.trim() : "";
+            const emailVal = emailEl ? emailEl.value.trim() : "";
+            if (!facVal || !nameVal || !emailVal) {
+                showError("Please complete facility name, contact name, and work email.");
+                return;
+            }
+            payload.facility_name = facVal;
+            payload.contact_name = nameVal;
+            payload.contact_email = emailVal;
+            payload.contact_phone = phoneEl ? phoneEl.value.trim() : "";
+            payload.address = addrEl ? addrEl.value.trim() : "";
+            payload.city = cityEl ? cityEl.value.trim() : "";
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Confirming Appointment...";
+
+        const bookUrl = trackingToken
+            ? "/api/v1/public/walkthrough-book/" + encodeURIComponent(trackingToken)
+            : "/api/v1/public/walkthrough-book";
+
+        fetch(bookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        })
+            .then(function (r) { return r.json().then(function (d) { return { code: r.status, body: d }; }); })
+            .then(function (res) {
+                if (res.code === 200 && res.body.status === "success") {
+                    formEl.style.display = "none";
+                    const existingBanner = document.getElementById("existing-booking-banner");
+                    if (existingBanner) existingBanner.style.display = "none";
+                    confirmedText.textContent = res.body.message;
+                    confirmedPanel.style.display = "block";
+                    return;
+                }
+                showError(res.body.message || "Could not confirm that time slot. Please pick another time.");
+                if (res.code === 409) {
+                    selectedTime = "";
+                    loadSlots(selectedDate);
+                } else {
+                    updateSubmitLabel();
+                }
+            })
+            .catch(function () {
+                showError("Connection interrupted while saving appointment. Please try again or call (214) 586-0257.");
+                updateSubmitLabel();
+            });
+    });
+
+    loadSlots("");
+})();
+</script>
+{% endblock %}
