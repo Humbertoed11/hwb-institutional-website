@@ -87,7 +87,22 @@
           }{% if not loop.last %},{% endif %}
           {% endfor %}
         ]
-      }
+      }{% for vid in data.get('youtube_videos', []) %},
+      {
+        "@type": "VideoObject",
+        "name": {{ vid.title | tojson }},
+        "description": {{ vid.description | tojson }},
+        "thumbnailUrl": [{{ vid.thumbnail_url | tojson }}],
+        "uploadDate": {{ vid.upload_date | tojson }},
+        "duration": {{ vid.duration | tojson }},
+        "embedUrl": {{ ("https://www.youtube-nocookie.com/embed/" ~ vid.id) | tojson }},
+        "contentUrl": {{ vid.watch_url | tojson }},
+        "publisher": {
+          "@type": "Organization",
+          "name": "HWB Cleaning Services LLC",
+          "url": "https://www.hwbcleaning.com"
+        }
+      }{% endfor %}
     ]
   }
   </script>
@@ -257,6 +272,53 @@
         </div>
     </div>
 </section>
+
+{% if data.get('youtube_videos') %}
+<!-- Real Field Video Proof Section (Privacy-Enhanced Lazy YouTube Embed + VideoObject Parity) -->
+<section class="section-white" style="padding: 3.5rem 1.5rem; background: #ffffff; border-top: 1px solid #e2e8f0;">
+    <div class="content-wrapper" style="max-width: 1120px; margin: 0 auto;">
+        <div style="text-align: center; margin-bottom: 1.75rem;">
+            <span style="display: inline-block; font-size: 0.75rem; font-weight: 800; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.25rem 0.75rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">
+                Real Texas Field Footage
+            </span>
+            <h2 style="font-size: 1.75rem; font-weight: 900; color: #0f172a; margin: 0 0 0.45rem 0;">
+                Watch HWB Crews in Action — {{ data.short_name }}
+            </h2>
+            <p style="font-size: 0.95rem; color: #475569; max-width: 720px; margin: 0 auto;">
+                See real commercial equipment and crew procedures on active North Texas jobsites before scheduling a walkthrough.
+            </p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; max-width: {% if data.get('youtube_videos') | length == 1 %}760px{% else %}1120px{% endif %}; margin: 0 auto;">
+            {% for vid in data.get('youtube_videos', []) %}
+            <article style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);">
+                <div style="position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0f172a;">
+                    <iframe
+                        src="https://www.youtube-nocookie.com/embed/{{ vid.id }}?rel=0"
+                        title="{{ vid.title }}"
+                        loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allowfullscreen
+                        style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;">
+                    </iframe>
+                </div>
+                <div style="padding: 1rem 1.15rem;">
+                    <h3 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 0.35rem 0; line-height: 1.35;">
+                        {{ vid.title }}
+                    </h3>
+                    <p style="font-size: 0.86rem; color: #475569; margin: 0 0 0.75rem 0; line-height: 1.5;">
+                        {{ vid.description }}
+                    </p>
+                    <a href="{{ vid.watch_url }}" target="_blank" rel="noopener noreferrer" style="font-size: 0.82rem; font-weight: 800; color: #2563eb; text-decoration: none;">
+                        Watch on YouTube (@hwbcleaning) &rarr;
+                    </a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
 
 <!-- Visible FAQ Section (1:1 Parity with FAQPage JSON-LD for Google & AI Search Engines) -->
 <section class="section-white" style="padding: 4rem 1.5rem;">

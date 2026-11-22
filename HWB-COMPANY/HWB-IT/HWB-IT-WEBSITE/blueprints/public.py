@@ -499,6 +499,35 @@ FACILITIES_DATA = {
                 'q': 'Can the cleaning checklist be customized for infant rooms, toddler restrooms, and center budgets?',
                 'a': 'Yes. HWB walks the daycare with the center director to review what matters most to staff and parents—from entry door glass and diaper-changing areas to classroom floors and breakrooms—to build a custom scope of work, and a clear written quote will be provided.'
             }
+        ],
+        'youtube_videos': [
+            {
+                'id': 'Sw5jpgdRI9Q',
+                'title': 'Commercial Daycare Cleaning: Why Directors Burn Out (True Story)',
+                'description': 'Hear the real walkthrough story of a 13,000 sq ft daycare before a surprise inspection and how nightly commercial cleaning protects classrooms without teacher burnout.',
+                'upload_date': '2026-03-17T15:42:51Z',
+                'duration': 'PT3M',
+                'thumbnail_url': 'https://i.ytimg.com/vi/Sw5jpgdRI9Q/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/watch?v=Sw5jpgdRI9Q'
+            },
+            {
+                'id': 'KPeC_rPGShE',
+                'title': 'After-Hours Daycare Disinfection: ULV Fogging Classrooms, Cubbies & Offices',
+                'description': 'Watch HWB crews disinfect empty Texas daycare cubbies, preschool classrooms, toddler hallways, and offices after hours using child-safe EPA-registered products.',
+                'upload_date': '2026-11-21T23:32:11Z',
+                'duration': 'PT32S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/KPeC_rPGShE/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/KPeC_rPGShE'
+            },
+            {
+                'id': 'UsHnSyV3vkE',
+                'title': 'Why Daycare Directors Are Mopping Floors After Closing (True Story)',
+                'description': 'A 56-second look at why daycare directors end up mopping after closing—and what a quick look inside the janitorial closet reveals.',
+                'upload_date': '2026-11-22T01:25:00Z',
+                'duration': 'PT56S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/UsHnSyV3vkE/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/UsHnSyV3vkE'
+            }
         ]
     },
     'schools-education': {
@@ -720,6 +749,26 @@ FACILITIES_DATA = {
                 'q': 'Can a custom scope of work be built around shift schedules and facility security rules?',
                 'a': 'Yes. Every warehouse operates differently. HWB walks the building with operations management to build a custom scope of work—covering daily restroom and breakroom cleaning across multiple shifts, scheduled concrete floor scrubbing, and strict badge, gate, and lock-up security around high-value inventory.'
             }
+        ],
+        'youtube_videos': [
+            {
+                'id': 'Rxe-kpalSjA',
+                'title': 'Scrubbing 24/7 Warehouse Floors with Tennant M20 & S20 Heavy Machines',
+                'description': 'Live footage of HWB commercial floor crews scrubbing active concrete warehouse lanes in Dallas-Fort Worth with Tennant M20 and S20 machines.',
+                'upload_date': '2018-12-17T21:52:04Z',
+                'duration': 'PT17S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/Rxe-kpalSjA/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/watch?v=Rxe-kpalSjA'
+            },
+            {
+                'id': '-PZHXDu2RJE',
+                'title': 'Tennant M20 Scrubbing Dusty Warehouse Dock Floors in One Pass',
+                'description': 'Watch a Tennant M20 ride-on sweeper-scrubber clear heavy concrete dust and tire tracks across active Texas warehouse loading bays.',
+                'upload_date': '2026-11-21T22:54:00Z',
+                'duration': 'PT19S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/-PZHXDu2RJE/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/-PZHXDu2RJE'
+            }
         ]
     },
     'construction-subdivisions': {
@@ -755,6 +804,26 @@ FACILITIES_DATA = {
             {
                 'q': 'How are new glass and floors protected during Division 2 (3-Phase Interior Final Cleans)?',
                 'a': 'Crews HEPA-vacuum fine drywall dust before wet mopping, use safe non-scratch techniques to remove window stickers and paint specs, and mop with properly diluted neutral floor cleaners and fresh microfiber pads so new floors are never sticky, cloudy, or hazy.'
+            }
+        ],
+        'youtube_videos': [
+            {
+                'id': 'Z5COKXqF-Wc',
+                'title': 'Post-Construction Warehouse Floor Cleaning After Pallet Rack Installation',
+                'description': 'Commercial post-construction final floor scrubbing after pallet racking installation for Texas General Contractors.',
+                'upload_date': '2018-12-21T21:18:03Z',
+                'duration': 'PT16S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/Z5COKXqF-Wc/hqdefault.jpg',
+                'watch_url': 'https://www.youtube.com/watch?v=Z5COKXqF-Wc'
+            },
+            {
+                'id': 'nDJwRhlX8Qo',
+                'title': 'Post-Construction Warehouse Final Clean After Pallet Rack Install',
+                'description': 'Vertical walkthrough of a newly built Texas warehouse floor cleared of concrete dust and anchor shavings for final turnover.',
+                'upload_date': '2026-11-22T01:25:00Z',
+                'duration': 'PT16S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/nDJwRhlX8Qo/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/nDJwRhlX8Qo'
             }
         ]
     }
@@ -1815,6 +1884,35 @@ def get_quote():
                 return render_template('quote_success.html', data=data_dict)
             clean_p = clean_phone(raw_phone) if raw_phone else ''
             clean_e = clean_email(data.get('email')) or (data.get('email') or '').strip()
+
+            # BUG-194 Server-Side Contact Gate: Block blank headless link-crawler POST probes
+            # (e.g. YouTube/Google/Outlook security scanners waiting >=3s and submitting empty forms).
+            has_valid_email = bool(
+                clean_e and '@' in clean_e and '.' in clean_e.split('@')[-1]
+            )
+            has_valid_phone = bool(
+                clean_p and len(extract_phone_digits(clean_p)) == 10
+            )
+            if not has_valid_email and not has_valid_phone:
+                try:
+                    from core.services.security_logger import log_security_event
+                    log_security_event(
+                        event_category='BOT_DEFENSE',
+                        event_action='BOT_DROPPED',
+                        severity='WARNING',
+                        endpoint='/get-quote',
+                        http_method='POST',
+                        status_code=200,
+                        details={
+                            'form_name': 'Client Quote Form',
+                            'reason': 'Empty or invalid contact probe rejected (no valid email or 10-digit phone)',
+                            'target_company': company,
+                            'target_email': clean_e,
+                        },
+                    )
+                except Exception:
+                    pass
+                return render_template('quote_success.html', data=data_dict)
 
             consent_val = data.get('tcpa_consent')
             if not clean_p:

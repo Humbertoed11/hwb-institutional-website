@@ -126,6 +126,15 @@ class SigmaOrchestrator:
         except Exception as e:
             print(f"[ORCHESTRATOR] Hunter portal crawler failed: {e}")
 
+        # Trigger SAM.gov Active Texas Opportunities & Entity Registration Sync
+        try:
+            import subprocess
+            import sys
+            print("[ORCHESTRATOR] Triggering SAM.gov Texas Federal Sync...")
+            subprocess.run([sys.executable, "scripts/sam_gov_sync.py", "--days", "60"], check=False)
+        except Exception as e:
+            print(f"[ORCHESTRATOR] SAM.gov sync failed: {e}")
+
         # Trigger Autonomous Solicitation Scope Parser & Proposal Engine (ARCH-006)
         try:
             import subprocess

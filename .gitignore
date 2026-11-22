@@ -7,6 +7,7 @@ __pycache__/
 
 # Large Data & Build Artifacts (Blocked by GitHub)
 HWB-COMPANY/HWB-SALES-MARKETING/HWB-RAW-DATA/ARCHIVE/
+HWB-COMPANY/HWB-SALES-MARKETING/HWB-MEDIA-VAULT/
 HWB-COMPANY/HWB-OPERATIONS/hwb-mobile-ops/hwb_sigma_field/build/
 trash-out/
 
@@ -25,6 +26,9 @@ transcript*
 ~$*.xlsx
 *auth_state.json
 *buildingconnected_profile*
+*client_secret*.json
+*youtube_token.json
+*youtube_token.pickle
 
 # Local Backups & Large Archives
 backups/

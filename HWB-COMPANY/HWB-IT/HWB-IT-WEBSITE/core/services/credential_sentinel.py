@@ -286,6 +286,62 @@ def _compute_audit_all_credentials(env_path: Optional[str] = None) -> Dict[str, 
         "notes": "Client credentials staged for social lead ingestion"
     })
 
+    # 9. SAM.gov Public API Key (90-Day Federal Rotation)
+    sam_key = os.environ.get("SAM_API_KEY")
+    sam_key_exp = datetime.date(2027, 2, 18)
+    sam_key_days = (sam_key_exp - today).days
+    if not sam_key:
+        sam_key_status = "NOT_CONFIGURED"
+        sam_key_badge = "🔴 Action Required"
+        sam_key_action = True
+        sam_key_notes = "SAM_API_KEY missing from environment"
+    elif sam_key_days < 7:
+        sam_key_status = "CRITICAL"
+        sam_key_badge = "🔴 Action Required"
+        sam_key_action = True
+        sam_key_notes = f"Rotate SAM.gov Public API Key immediately ({sam_key_days}d remaining)"
+    elif sam_key_days < 30:
+        sam_key_status = "WARNING"
+        sam_key_badge = "🟡 Warning"
+        sam_key_action = True
+        sam_key_notes = f"SAM.gov 90-day API key expires 02/18/2027 ({sam_key_days}d remaining)"
+    else:
+        sam_key_status = "HEALTHY"
+        sam_key_badge = "🟢 Valid"
+        sam_key_action = False
+        sam_key_notes = f"Active SAM.gov Opportunities v2 & Entity v3 key ({sam_key_days}d remaining)"
+
+    credentials.append({
+        "name": "SAM.gov Public API Key",
+        "service": "SAM.gov Federal Procurement",
+        "type": "90-Day API Key",
+        "configured": bool(sam_key),
+        "expiry_date": "02/18/2027",
+        "days_remaining": sam_key_days,
+        "status": sam_key_status,
+        "badge": sam_key_badge,
+        "action_required": sam_key_action,
+        "notes": sam_key_notes
+    })
+
+    # 10. SAM.gov Entity Registration (UEI WLKCCBGQ9389 / CAGE 880P5)
+    sam_reg_exp = datetime.date(2027, 11, 11)
+    sam_reg_days = (sam_reg_exp - today).days
+    sam_reg_status = "HEALTHY" if sam_reg_days >= 30 else ("WARNING" if sam_reg_days >= 7 else "CRITICAL")
+    sam_reg_badge = "🟢 Valid" if sam_reg_status == "HEALTHY" else ("🟡 Warning" if sam_reg_status == "WARNING" else "🔴 Action Required")
+    credentials.append({
+        "name": "SAM.gov Entity Registration",
+        "service": "UEI WLKCCBGQ9389 / CAGE 880P5",
+        "type": "Annual Federal Registration",
+        "configured": True,
+        "expiry_date": "11/11/2027",
+        "days_remaining": sam_reg_days,
+        "status": sam_reg_status,
+        "badge": sam_reg_badge,
+        "action_required": (sam_reg_status != "HEALTHY"),
+        "notes": f"HWB Cleaning Services LLC active federal registration ({sam_reg_days}d remaining)"
+    })
+
     # Summary Computations
     total_count = len(credentials)
     action_required_count = sum(1 for c in credentials if c["action_required"])

@@ -6,6 +6,7 @@ Custodians: George (Systems Architect) & Humberto Dominguez (CEO)
 
 import hashlib
 import os
+import re
 from typing import Any, Dict, List, Optional
 from xml.sax.saxutils import escape as xml_escape
 
@@ -476,6 +477,20 @@ class SEOMediaEngine:
 <?xpacket end="w"?>"""
         return xmp.encode('utf-8')
 
+    @staticmethod
+    def _iso8601_to_seconds(duration_str: str) -> int:
+        """Convert ISO-8601 duration (e.g. PT3M, PT32S) to integer seconds."""
+        m = re.match(
+            r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$',
+            str(duration_str or '').strip(),
+        )
+        if not m:
+            return 30
+        hrs = int(m.group(1) or 0)
+        mins = int(m.group(2) or 0)
+        secs = int(m.group(3) or 0)
+        return max(1, hrs * 3600 + mins * 60 + secs)
+
     @classmethod
     def generate_dynamic_sitemap_xml(
         cls,
@@ -484,13 +499,14 @@ class SEOMediaEngine:
     ) -> str:
         """
         Generates a Google-compliant XML Sitemap with Image Sitemap 1.1
-        extensions (<image:image>) across Home, Services, Facilities,
-        Locations, and About pages.
+        (<image:image>) and Video Sitemap 1.1 (<video:video>) extensions across
+        Home, Services, Facilities, Locations, and About pages.
         """
         lines: List[str] = [
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
-            '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+            '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"',
+            '        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">',
             '  <!-- Core Conversion & Home Surface -->',
             '  <url>',
             '    <loc>https://www.hwbcleaning.com/</loc>',
@@ -542,10 +558,12 @@ class SEOMediaEngine:
             img_url = xml_escape(fac['hero_image_canonical_url'])
             img_title = xml_escape(fac['hero_image_title'])
             img_caption = xml_escape(fac['hero_image_caption'])
+            vids = fac.get('youtube_videos') or []
+            lastmod_val = '2026-11-21' if vids else '2026-11-10'
             lines.extend([
                 '  <url>',
                 f'    <loc>{loc_url}</loc>',
-                '    <lastmod>2026-11-10</lastmod>',
+                f'    <lastmod>{lastmod_val}</lastmod>',
                 '    <priority>0.92</priority>',
                 '    <image:image>',
                 f'      <image:loc>{img_url}</image:loc>',
@@ -554,8 +572,24 @@ class SEOMediaEngine:
                 '      <image:geo_location>Dallas-Fort Worth, TX, USA</image:geo_location>',
                 '      <image:license>https://www.hwbcleaning.com/terms</image:license>',
                 '    </image:image>',
-                '  </url>',
             ])
+            for vid in vids:
+                v_id = xml_escape(str(vid.get('id', '')).strip())
+                if not v_id:
+                    continue
+                v_dur = cls._iso8601_to_seconds(vid.get('duration', 'PT30S'))
+                lines.extend([
+                    '    <video:video>',
+                    f'      <video:thumbnail_loc>{xml_escape(str(vid.get("thumbnail_url", "")))}</video:thumbnail_loc>',
+                    f'      <video:title>{xml_escape(str(vid.get("title", "")))}</video:title>',
+                    f'      <video:description>{xml_escape(str(vid.get("description", "")))}</video:description>',
+                    f'      <video:player_loc>https://www.youtube-nocookie.com/embed/{v_id}</video:player_loc>',
+                    f'      <video:duration>{v_dur}</video:duration>',
+                    f'      <video:publication_date>{xml_escape(str(vid.get("upload_date", "2026-11-21T00:00:00Z")))}</video:publication_date>',
+                    '      <video:family_friendly>yes</video:family_friendly>',
+                    '    </video:video>',
+                ])
+            lines.append('  </url>')
 
         lines.append('')
         lines.append('  <!-- Regional North Texas Metropolitan Corridors (18 Cities) -->')

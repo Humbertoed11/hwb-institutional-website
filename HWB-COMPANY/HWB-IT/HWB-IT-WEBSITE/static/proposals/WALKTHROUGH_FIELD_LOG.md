@@ -117,3 +117,6 @@ One thing I was curious about is whether that operational data also connects dir
 At XIT, I've been building internal operating systems around exactly these kinds of workflows.
 
 Its an idea for HWB that I think could be interesting. Is this something you've already explored internally?
+
+### [2026-11-19 19:50:57] Library & Learning Resource Center (Code L)
+- **Note:** I will drive around and take photos of facilities to prospect

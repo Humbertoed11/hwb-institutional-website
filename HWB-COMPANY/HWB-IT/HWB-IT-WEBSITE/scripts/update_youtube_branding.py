@@ -9,18 +9,21 @@ load_dotenv()
 TOKEN_PICKLE_FILE = "scripts/youtube_token.pickle"
 BANNER_PATH = "/mnt/c/Users/humbe/OneDrive - hwbcleaning.com/gemini_projects/HWB-COMPANY/HWB-IT/HWB-IT-WEBSITE/static/hwb-corporate-intranet-banner.png"
 
-# High-Fidelity Meta Profile
+# Public Commercial Cleaning Channel Profile (Zero Internal Jargon / Zero External Beta Links)
 NEW_DESCRIPTION = (
-    "HWB Cleaning Services LLC is the premier institutional sanitation provider in Dallas Fort Worth. "
-    "Driven by the SigmaFidelity™ standard and ISO 9001:2015 certified quality, we specialize in the "
-    "high-stakes environments of Daycares, Warehouses, and Construction sites. We believe leadership "
-    "deserves better than burnout and children deserve the science of safety. Explore our systems at "
-    "www.hwbcleaning.com and our startup SOPs at www.babysop.com. Fidelity. Safety. Respect."
+    "HWB Cleaning Services LLC provides dependable commercial cleaning, industrial warehouse floor scrubbing, "
+    "daycare disinfection, and 3-phase post-construction final cleaning across Dallas-Fort Worth and the State of Texas. "
+    "This channel shows real commercial cleaning crews, heavy floor-care machines, and practical facility maintenance tips "
+    "in action—helping facility managers, warehouse leaders, school directors, and general contractors protect their buildings "
+    "and keep sites safe without disrupting daily operations. "
+    "Request a 15-minute facility walkthrough in Texas at https://www.hwbcleaning.com/get-quote or call (214) 586-0257."
 )
 
 NEW_KEYWORDS = (
-    '"Commercial cleaning" "Daycare Sanitation" "SOP" "SigmaFidelity" "ISO 9001" '
-    '"Plano TX" "Dallas Fort Worth" "Facility Management" "BabySOP" "Childcare Safety" "Business Systems"'
+    '"commercial cleaning" "warehouse floor scrubbing" "industrial floor cleaning" "Tennant M20" '
+    '"Tennant S20" "ride on floor scrubber" "post construction cleaning" "VCT strip and wax" '
+    '"daycare cleaning" "Dallas Fort Worth commercial cleaning" "facility maintenance tips" '
+    '"janitorial services Texas" "floor care equipment"'
 )
 
 def update_channel_branding():

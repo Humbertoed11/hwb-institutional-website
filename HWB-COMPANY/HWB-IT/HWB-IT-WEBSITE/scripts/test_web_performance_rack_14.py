@@ -8793,6 +8793,93 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
             conn.commit()
             conn.close()
 
+    def test_64_blank_crawler_quote_post_blocked_bug_194(self):
+        """
+        BUG-194 Regression Gate:
+        1. Headless link-safety crawlers submitting empty POST /get-quote payloads
+           (even with valid >=3s signed token and valid Origin) MUST be silently
+           dropped with 0 Leads inserted and 0 Telegram/Email notifications dispatched.
+        2. Invalid email with no phone MUST also be rejected.
+        3. Migration 059 must purge strictly blank Website Quote Form ghost rows
+           while preserving real leads.
+        """
+        from core.services.database import get_db
+        from database.schema_engine import apply_migration_059_purge_empty_crawler_leads
+
+        db_url = app.config["DATABASE_URL"]
+        conn = get_db(db_url)
+        try:
+            with conn.cursor() as cur:
+                cur.execute('SELECT COUNT(*) FROM "Leads";')
+                before_count = cur.fetchone()[0]
+        finally:
+            conn.close()
+
+        # 1. Completely blank crawler POST /get-quote
+        r_blank = self.client.post(
+            "/get-quote",
+            data={"company": "", "name": "", "email": "", "phone": "", "facility_type": "office"},
+            headers={"Origin": "https://www.hwbcleaning.com"},
+        )
+        self.assertEqual(r_blank.status_code, 200)
+
+        # 2. Malformed email + blank phone
+        r_bad = self.client.post(
+            "/get-quote",
+            data={"company": "Test Co", "name": "Crawler", "email": "not-an-email", "phone": ""},
+            headers={"Origin": "https://www.hwbcleaning.com"},
+        )
+        self.assertEqual(r_bad.status_code, 200)
+
+        conn = get_db(db_url)
+        ghost_id = None
+        real_id = None
+        try:
+            with conn.cursor() as cur:
+                cur.execute('SELECT COUNT(*) FROM "Leads";')
+                after_count = cur.fetchone()[0]
+                self.assertEqual(
+                    before_count,
+                    after_count,
+                    "Blank or invalid-contact POST /get-quote MUST NOT insert ghost rows into Leads (BUG-194).",
+                )
+
+                # 3. Verify Migration 059 purges strictly blank ghost rows and spares real leads
+                cur.execute(
+                    """
+                    INSERT INTO "Leads" (center_name, decision_maker, email, phone, facility_type, status, lead_source)
+                    VALUES ('Commercial Client Facility', '', '', '', 'office', 'New', 'Website Quote Form (v1)')
+                    RETURNING id;
+                    """
+                )
+                ghost_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    INSERT INTO "Leads" (center_name, decision_maker, email, phone, facility_type, status, lead_source)
+                    VALUES ('BUG-194 Real Client Check', 'Jane Doe', 'jane.bug194@example.com', '(214)-555-0194', 'office', 'New', 'Website Quote Form (v1)')
+                    RETURNING id;
+                    """
+                )
+                real_id = cur.fetchone()[0]
+            conn.commit()
+
+            m_res = apply_migration_059_purge_empty_crawler_leads(conn)
+            self.assertGreaterEqual(m_res["ghost_leads_purged"], 1)
+
+            with conn.cursor() as cur:
+                cur.execute('SELECT COUNT(*) FROM "Leads" WHERE id = %s;', (ghost_id,))
+                self.assertEqual(cur.fetchone()[0], 0, "Ghost lead must be purged by Migration 059.")
+                cur.execute('SELECT COUNT(*) FROM "Leads" WHERE id = %s;', (real_id,))
+                self.assertEqual(cur.fetchone()[0], 1, "Real lead must NEVER be touched by Migration 059.")
+        finally:
+            conn.rollback()
+            with conn.cursor() as cur:
+                for lid in [ghost_id, real_id]:
+                    if lid:
+                        cur.execute('DELETE FROM "Leads" WHERE id = %s;', (lid,))
+            conn.commit()
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

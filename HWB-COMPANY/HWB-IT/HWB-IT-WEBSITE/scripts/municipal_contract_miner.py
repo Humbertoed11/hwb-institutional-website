@@ -46,7 +46,9 @@ PROCUREMENT_DOMAINS = [
     'bidnetdirect.com',
     'publicpurchase.com',
     'txsmartbuy.com',
-    'tx.gov'
+    'tx.gov',
+    'sam.gov',
+    'gsa.gov'
 ]
 
 PROCUREMENT_KEYWORDS = [

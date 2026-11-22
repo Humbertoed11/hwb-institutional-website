@@ -1501,6 +1501,26 @@ def apply_system_migrations(conn: Any, db_url: Optional[str] = None) -> None:
                     conn.rollback()
                     print(f"[MIGRATION ERROR] 058 failed and rolled back cleanly: {m058_err}", flush=True)
 
+            # Migration 059: BUG-194 Purge Blank Headless-Crawler Ghost Leads From /get-quote
+            if "059_purge_empty_crawler_quote_leads_bug_194" not in applied:
+                print("[MIGRATION] Applying 059_purge_empty_crawler_quote_leads_bug_194...", flush=True)
+                try:
+                    apply_migration_059_purge_empty_crawler_leads(conn)
+                    cur.execute("""
+                        INSERT INTO "schema_migrations" (version, description)
+                        VALUES (
+                            '059_purge_empty_crawler_quote_leads_bug_194',
+                            'Purge blank headless link-crawler ghost leads (empty email, phone & decision_maker) inserted by /get-quote before server-side contact gate (BUG-194)'
+                        )
+                        ON CONFLICT (version) DO NOTHING;
+                    """)
+                    conn.commit()
+                    applied.add("059_purge_empty_crawler_quote_leads_bug_194")
+                    print("[MIGRATION] 059_purge_empty_crawler_quote_leads_bug_194 successfully applied and recorded.", flush=True)
+                except Exception as m059_err:
+                    conn.rollback()
+                    print(f"[MIGRATION ERROR] 059 failed and rolled back cleanly: {m059_err}", flush=True)
+
             # Continuous Neural Scar & Vector Parity Gate (Local + Azure sigmajan-db / sigmajan-adb)
             try:
                 ensure_sigma_knowledge_scars_parity(conn)
@@ -4428,6 +4448,56 @@ def ensure_sigma_knowledge_scars_parity(conn: Any) -> None:
                     (f"[{','.join(map(str, vec))}]", mid),
                 )
     conn.commit()
+
+
+def apply_migration_059_purge_empty_crawler_leads(conn: Any) -> dict:
+    """
+    Removes blank ghost rows created when automated headless link-safety crawlers
+    submitted empty POST /get-quote payloads (empty email, phone, and decision_maker
+    under generic fallback center_name) prior to the BUG-194 server contact gate.
+    """
+    summary = {"ghost_leads_purged": 0, "ghost_outbox_purged": 0}
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id
+            FROM "Leads"
+            WHERE TRIM(COALESCE(email, '')) = ''
+              AND TRIM(COALESCE(phone, '')) = ''
+              AND TRIM(COALESCE(decision_maker, '')) = ''
+              AND center_name IN ('Commercial Client Facility', 'Unknown Facility')
+              AND COALESCE(lead_source, '') LIKE 'Website Quote Form%';
+            """
+        )
+        ghost_ids = [r[0] for r in cur.fetchall()]
+        if ghost_ids:
+            cur.execute(
+                'DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = ANY(%s);',
+                ("Lead", ghost_ids),
+            )
+            cur.execute(
+                'DELETE FROM "LeadStageHistory" WHERE lead_id = ANY(%s);',
+                (ghost_ids,),
+            )
+            cur.execute(
+                'DELETE FROM "Leads" WHERE id = ANY(%s);',
+                (ghost_ids,),
+            )
+            summary["ghost_leads_purged"] = len(ghost_ids)
+
+        cur.execute(
+            """
+            DELETE FROM "PendingOutbox"
+            WHERE subject IN (
+                'ACTION REQUIRED: New Lead Ingested (None)',
+                'ACTION REQUIRED: New Lead Ingested ()'
+            );
+            """
+        )
+        summary["ghost_outbox_purged"] = cur.rowcount or 0
+    conn.commit()
+    print(f"[MIGRATION 059] Summary: {summary}", flush=True)
+    return summary
 
 
 

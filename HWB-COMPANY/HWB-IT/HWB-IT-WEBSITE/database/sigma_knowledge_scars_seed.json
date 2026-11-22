@@ -2909,7 +2909,7 @@
       "Implemented HWB-QMS-11.14 v1.0.0 (Release v5.4.3): (1) Single-execution POSIX flock boot lock (/tmp/hwb_boot_init.lock) + Gunicorn --preload --max-requests 10000 --keep-alive 65; (2) 60s last-used socket trust in get_db() + public route RBAC bypass; (3) Lossless WebP conversion of all 35 images (16.4 MB -> 1.98 MB, -87.9%) + lazy loading + fetchpriority=high; (4) Immutable 1-year Cache-Control on /static/* and 60s s-maxage on public HTML; (5) Rack 14 Web Performance & Core Web Vitals Verification Suite.",
       "Mandate HWB-QMS-11.14 Part I: All Gunicorn deployments must use --preload with flock-guarded single-execution boot tasks, 60s pooled connection trust, WebP image assets, and immutable /static/* edge caching.",
       "2026-10-19T12:26:42.862975",
-      "2026-11-17T16:21:28.564443",
+      "2026-11-21T19:34:50.725431",
       "Verified 2026-10-19 (v5.4.3): Public route TTFB reduced by 98.7% (from 1,840ms-18,400ms to 1.88ms-3.27ms locally and 42ms-74ms over live TLS)."
     ],
     [
@@ -2922,7 +2922,7 @@
       "Implemented HWB-QMS-11.14 v1.1.0 (Release v5.4.4): (1) 300s TTL thread-safe cache with non-blocking background daemon refresh on all 10 self_healing_engine.py Racks and credential_sentinel.py; (2) Migration 043 creating 4 covering composite indexes (idx_global_activities_parent_lookup, idx_campaign_recipients_lead_lookup, idx_leads_assigned_rep_status, idx_employee_documents_employee_id) and replacing correlated subqueries with set-based LEFT JOIN LATERAL / CTE aggregations; (3) Active-View CQRS SQL isolation in blueprints/operations.py with 30s cached sidebar counts (_get_operations_sidebar_counts); (4) Server-side Jinja active_view DOM pruning in templates/backoffice_operations.html + static JS extraction to /static/js/backoffice_operations_core.js.",
       "Mandate HWB-QMS-11.14 Part II: Multi-tab backoffice controllers must enforce Active-View CQRS SQL isolation, 300s background-refreshed telemetry caches, covering composite indexes (zero correlated subqueries in loops), and server-side Jinja DOM pruning.",
       "2026-10-19T12:26:42.862975",
-      "2026-11-17T16:21:28.564443",
+      "2026-11-21T19:34:50.725431",
       "Verified 2026-10-19 (v5.4.4): Warm backoffice view switching reduced from 2,440ms-9,050ms to 4.38ms-28.01ms (98.9%-99.8% reduction); gzipped payload reduced to 40.8 KB-72.3 KB."
     ],
     [
@@ -2935,7 +2935,7 @@
       "Closed {% if active_view in [\"monitor\", \"dispatch\"] %} inside #view-monitor before its closing </div>, wrapped #modal-dispatch-create and #modal-dispatch-detail in a balanced conditional block outside #view-monitor, and added test_11_backoffice_modal_dom_isolation_and_lead_click in scripts/test_web_performance_rack_14.py.",
       "Every {% if active_view == ... %} pruning block inside a <div id=\"view-...\"> container must close before the container closing </div>, verified by automated HTMLParser DOM nesting checks across all views.",
       "2026-10-19T13:06:17.473383",
-      "2026-11-17T16:21:28.564443",
+      "2026-11-21T19:34:50.725431",
       "Verified 2026-10-19 (v5.4.4): Zero views or modals trapped inside hidden view-* containers across all 12 backoffice views; lead row click opens #modal-lead-command immediately."
     ],
     [
@@ -2948,7 +2948,7 @@
       "Anchored #col-mgr-menu, #col-mgr-menu-acc, and #col-mgr-menu-bids to left: 0 with .sigma-col-mgr-menu responsive fixed tablet viewport bounds (@media max-width: 1024px) and dynamic viewport clamping in SigmaGridEngine.toggleMenu; enabled vertical touch scrolling on .isc-modal (overflow-y: auto; -webkit-overflow-scrolling: touch;); switched toggleRowMenu to fixed viewport-clamped coordinates; unpinned sticky-2/sticky-3 on tablets <= 1024px; and added delay: 200, delayOnTouchOnly: true to SortableJS headers plus touch-tap support on Calls & Notes badges.",
       "All dropdowns and column popovers must anchor inside viewport bounds with responsive max-width: calc(100vw - 24px) and fixed viewport clamping on tablets (<= 1024px); modals must never use overflow: hidden without an internally scrollable flex child.",
       "2026-10-19T15:52:27.829748",
-      "2026-11-17T16:21:28.564443",
+      "2026-11-21T19:34:50.725431",
       "Verified 2026-10-19 (v5.4.4): Customize Lead/Client/Bid Columns forms, row menus, and modals render 100% inside tablet and desktop viewports."
     ],
     [
@@ -3026,7 +3026,7 @@
       "1. Added SystemSettings DDL to baseline schema_engine.py, ensure_subcontractor_onboarding_schema(conn), and Migration 049. 2. Hardened _get_subcontractor_onboarding_mode(cur) with CREATE TABLE IF NOT EXISTS \"SystemSettings\" and PostgreSQL SAVEPOINT sp_sys_settings so any query exception rolls back only the savepoint without aborting the outer onboarding transaction.",
       "All helper functions executing optional configuration queries inside an active PostgreSQL transaction must use a SAVEPOINT and idempotent table verification.",
       "2026-10-19T17:28:52.263718",
-      "2026-11-17T16:21:30.049247",
+      "2026-11-21T19:34:52.222591",
       "Verified 2026-10-20 (v5.4.9 / v5.5.0): Live /work-with-us?track=subcontractor and W-2 application submissions verified HTTP 200 on Azure Production."
     ],
     [
@@ -3039,7 +3039,7 @@
       "Engineered 5-Layer Enterprise Input Masking & Tamper-Evident Transaction Receipt Architecture (v5.5.0 / Migration 050): (1) Created universal /static/js/sigma_input_masks.js auto-injected via @app.after_request with adaptive Tax Classification mask switching (EIN XX-XXXXXXX vs SSN XXX-XX-XXXX), Phone ((###)-###-####), ZIP, 9-digit Routing, and State masks; (2) Added server-side clean_ein_or_ssn, clean_ssn, and clean_routing_number in core/services/sanitizer.py; (3) Built Tamper-Evident Transaction Receipt Cards (#onboarding-receipt-card and #w2-receipt-card) displaying Reference ID, Signer, Timestamp, Document Checklist, SHA-256 Signature Certificate, Print Receipt, and Update/Reopen toggle while hiding the form upon submission and revisit.",
       "All tax, phone, postal, and banking inputs must bind to SigmaInputMaskEngine and server-side sanitizers, and all self-service onboarding portals must transition from active form state to a locked Tamper-Evident Transaction Receipt Card upon submission.",
       "2026-10-20T20:25:41.831601",
-      "2026-11-17T16:21:30.049247",
+      "2026-11-21T19:34:52.222591",
       "Verified 2026-10-20 (v5.5.0): 20/20 automated checks in test_web_performance_rack_14.py passing across local and live production."
     ],
     [
@@ -3755,6 +3755,32 @@
       "",
       "2026-11-18T00:00:00",
       "2026-11-18T09:24:34.902815",
+      null
+    ],
+    [
+      290,
+      "BUG-193: Vertical YouTube Shorts (`9:16`) Stretched & Blurred Preview Covers After Uploading `1280×720` (`16:9` Horizontal) Thumbnails via `thumbnails.set` and Upscaling `120×90` (`2.jpg`) Auto-Stills — Replaced all `5` vertical Short covers (`KPeC_rPGShE`, `Rxe-kpalSjA`, `wIWV_aNvRL4`, `rXnCfIrpXV0`, `3UFdR2S9yrA`) with true `1080×1920` (`9:16`) vertical covers matching `-PZHXDu2RJE`, locked the permanent `9:16` vs. `16:9` aspect rule plus `_fit_font()` auto-sizing into `scripts/hwb_video_formatter.py`, and enforced native HD / `sd1.jpg` (`640×480` min) source frames with mandatory visual QA before upload. (Vertical YouTube Shorts (`9:16`) Stretched & Blurred Preview Covers From `16:9` Thumbnail Uploads and `120×90` Upscaling)",
+      "System Integrity",
+      "RESOLVED",
+      2,
+      "",
+      "1. **Strict Orientation Match (`scripts/hwb_video_formatter.py`):** NEVER upload a `16:9` (`1280×720`) thumbnail to a vertical YouTube Short (`9:16`). Vertical Shorts (`--mode short`) MUST use true **`1080×1920` (`9:16`)** vertical covers (or native vertical video frames); reserve **`1280×720` (`16:9`)** strictly for horizontal widescreen videos (`--mode long`).\n2. **Native-HD Source Minimum:** NEVER upscale YouTube's `120×90` (`1.jpg`/`2.jpg`/`3.jpg`) micro-stills. Always extract native HD frames from the raw `.mp4` in `01_INBOX_RAW/` (or at minimum `sd1.jpg`/`sd2.jpg` `640×480` with black-bar stripping when no raw file exists).\n3. **Auto-Fit Typography & Mandatory Visual QA (`_fit_font()`):** Shrink headline font sizes automatically to fit inside safe margins and visually verify every rendered cover image before calling `thumbnails.set`. Replaced all `5/5` live Shorts covers (`KPeC_rPGShE`, `Rxe-kpalSjA`, `wIWV_aNvRL4`, `rXnCfIrpXV0`, `3UFdR2S9yrA`) with verified `1080×1920` (`9:16`) covers (`HTTP 200`).",
+      "",
+      "2026-11-21T00:00:00",
+      "2026-11-21T17:40:47.731018",
+      null
+    ],
+    [
+      291,
+      "BUG-194: Headless YouTube Link-Safety Crawler Triggered `8` Empty Ghost Leads (`Unknown Facility` / `Website Visitor` / Blank Email & Phone) & False Telegram/Email Alerts via `POST /get-quote` — Added hard server-side contact gate in `blueprints/public.py` (`get_quote()`) requiring a valid email (`@` + domain) OR valid 10-digit US phone before saving to `\"Leads\"` or firing notifications (logging dropped probes under `BOT_DEFENSE / BOT_DROPPED`), added Migration `059` (`apply_migration_059_purge_empty_crawler_leads` in `database/schema_engine.py`) purging blank ghost rows cleanly, and certified via `test_64` (`63/63` Rack 14 + `85/85` SOC 2 PASS). (Headless Link-Safety Crawler Submitted `8` Empty `POST /get-quote` Probes Creating Blank Ghost Leads & False Telegram Alerts)",
+      "System Integrity",
+      "RESOLVED",
+      3,
+      "",
+      "1. **Hard Server-Side Contact Gate (`blueprints/public.py`):** Added strict validation inside `get_quote()` requiring either a valid email (`@` + domain) OR a valid 10-digit US phone number prior to database insertion or notification dispatch. Blank/invalid probes are silently dropped and logged under `BOT_DEFENSE / BOT_DROPPED`.\n2. **Surgical Ghost-Row Purge (`database/schema_engine.py` Migration `059`):** Added `apply_migration_059_purge_empty_crawler_leads()` removing strictly blank `\"Commercial Client Facility\"` / `\"Unknown Facility\"` `Website Quote Form%` ghost rows (empty `email`, `phone`, and `decision_maker`) on boot, restoring Live Azure cleanly to `28,224` verified leads upon deployment.\n3. **Automated Regression Gate (`scripts/test_web_performance_rack_14.py` `test_64`):** Added `test_64_blank_crawler_quote_post_blocked_bug_194` certifying blank probes, invalid emails, and Migration `059` precision.",
+      "",
+      "2026-11-21T00:00:00",
+      "2026-11-21T18:31:42.569656",
       null
     ]
   ],
