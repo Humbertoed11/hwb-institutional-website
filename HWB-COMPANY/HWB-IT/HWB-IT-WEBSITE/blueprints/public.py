@@ -498,17 +498,31 @@ FACILITIES_DATA = {
             {
                 'q': 'Can the cleaning checklist be customized for infant rooms, toddler restrooms, and center budgets?',
                 'a': 'Yes. HWB walks the daycare with the center director to review what matters most to staff and parents—from entry door glass and diaper-changing areas to classroom floors and breakrooms—to build a custom scope of work, and a clear written quote will be provided.'
+            },
+            {
+                'q': 'Can HWB deep-clean daycare classroom rugs and carpets so they are dry before morning drop-off?',
+                'a': 'Yes. HWB performs after-hours commercial rug and carpet extraction using properly measured child-safe cleaners that leave zero sticky residue, followed by commercial air movers so classroom rugs and hallways dry overnight and are completely ready before children arrive.'
             }
         ],
         'youtube_videos': [
             {
                 'id': 'Sw5jpgdRI9Q',
-                'title': 'Commercial Daycare Cleaning: Why Directors Burn Out (True Story)',
-                'description': 'Hear the real walkthrough story of a 13,000 sq ft daycare before a surprise inspection and how nightly commercial cleaning protects classrooms without teacher burnout.',
+                'title': 'Commercial Daycare Cleaning: Protecting Staff Time & Classrooms',
+                'description': 'Hear the real walkthrough story of a 13,000 sq ft daycare preparing for a surprise inspection and how dependable nightly commercial cleaning protects staff time and keeps classrooms fresh.',
                 'upload_date': '2026-03-17T15:42:51Z',
                 'duration': 'PT3M',
                 'thumbnail_url': 'https://i.ytimg.com/vi/Sw5jpgdRI9Q/maxresdefault.jpg',
                 'watch_url': 'https://www.youtube.com/watch?v=Sw5jpgdRI9Q'
+            },
+            {
+                'id': 'v3j09NgbKEc',
+                'title': 'What Came Out of a "Clean" Daycare Rug: Deep Commercial Extraction',
+                'description': 'Watch real after-hours commercial carpet and rug extraction pull trapped dust and soil out of daycare classroom rugs and hallways with zero sticky residue and overnight commercial air movers so rooms are dry before morning drop-off.',
+                'upload_date': '2026-11-24T18:26:00Z',
+                'duration': 'PT32S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/v3j09NgbKEc/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/v3j09NgbKEc',
+                'transcript': 'This is what came out of a daycare rug that already looked clean. Daily vacuuming picks up surface crumbs, but kids sit and play directly on these fibers every day. Look at the difference after just one deep commercial extraction pass. Deep extraction pulls trapped dust and soil out of every classroom rug and hallway, leaving soft, fresh carpet with zero sticky residue. Then commercial air movers dry every room overnight so classrooms are completely ready before morning drop-off.'
             },
             {
                 'id': 'KPeC_rPGShE',
@@ -520,13 +534,13 @@ FACILITIES_DATA = {
                 'watch_url': 'https://www.youtube.com/shorts/KPeC_rPGShE'
             },
             {
-                'id': 'UsHnSyV3vkE',
-                'title': 'Why Daycare Directors Are Mopping Floors After Closing (True Story)',
-                'description': 'A 56-second look at why daycare directors end up mopping after closing—and what a quick look inside the janitorial closet reveals.',
-                'upload_date': '2026-11-22T01:25:00Z',
-                'duration': 'PT56S',
-                'thumbnail_url': 'https://i.ytimg.com/vi/UsHnSyV3vkE/maxresdefault.jpg',
-                'watch_url': 'https://www.youtube.com/shorts/UsHnSyV3vkE'
+                'id': 'jLZZVXESN6o',
+                'title': 'How Daycares Keep Teachers Focused on Kids, Not Closing Cleanup',
+                'description': 'A 31-second look at why school directors choose dependable after-hours commercial cleaning so teachers stay focused on children and classrooms stay inspection-ready.',
+                'upload_date': '2026-11-23T17:51:20Z',
+                'duration': 'PT31S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/jLZZVXESN6o/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/jLZZVXESN6o'
             }
         ]
     },

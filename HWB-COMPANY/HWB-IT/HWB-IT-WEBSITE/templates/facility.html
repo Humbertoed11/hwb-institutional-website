@@ -95,6 +95,8 @@
         "thumbnailUrl": [{{ vid.thumbnail_url | tojson }}],
         "uploadDate": {{ vid.upload_date | tojson }},
         "duration": {{ vid.duration | tojson }},
+        "inLanguage": "en-US",
+        {% if vid.get('transcript') %}"transcript": {{ vid.transcript | tojson }},{% endif %}
         "embedUrl": {{ ("https://www.youtube-nocookie.com/embed/" ~ vid.id) | tojson }},
         "contentUrl": {{ vid.watch_url | tojson }},
         "publisher": {
