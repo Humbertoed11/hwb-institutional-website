@@ -468,6 +468,18 @@ def admin_operations():
     safety_manuals, safety_jhas, safety_incidents = [], [], []
     construction_bids = []
     institutional_bids, inst_bids_count = [], 0
+    inst_tab = 'live_open'
+    inst_tab_counts = {
+        'live_open': 0,
+        'in_progress': 0,
+        'incumbent': 0,
+        'closed': 0,
+        'all': 0,
+        'strong_go': 0,
+        'cloud_docs_total': 0,
+        'unack_addenda_total': 0,
+    }
+    bid_compliance_packet = {'items': [], 'total_count': 0, 'ready_count': 0, 'action_needed_count': 0}
     government_programs, gov_programs_count = [], 0
     general_contractors, general_contractors_count = [], 0
     marketing_campaigns, mkt_campaigns_count = [], 0
@@ -1206,9 +1218,94 @@ def admin_operations():
         # 4b. INSTITUTIONAL BIDS PIPELINE (CQRS Active-View Gated + Set-Based LEFT JOIN)
         if active_view == 'institutional_bids' or is_json_export:
             try:
+                raw_inst_tab_param = request.args.get('inst_tab')
+                if raw_inst_tab_param:
+                    inst_tab_raw = raw_inst_tab_param.strip().lower()
+                elif search_q and active_view == 'institutional_bids':
+                    inst_tab_raw = 'all'
+                else:
+                    inst_tab_raw = 'live_open'
+                inst_tab = inst_tab_raw if inst_tab_raw in ('live_open', 'in_progress', 'incumbent', 'closed', 'all') else 'live_open'
                 with conn.cursor() as cur:
+                    # Single aggregate pass for status tabs, cloud vault count, and unacknowledged addenda
+                    cur.execute('''
+                        SELECT
+                            COUNT(*) AS all_cnt,
+                            COUNT(*) FILTER (
+                                WHERE LOWER(COALESCE(status, '')) LIKE '%%incumbent%%'
+                            ) AS incumbent_cnt,
+                            COUNT(*) FILTER (
+                                WHERE status IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid')
+                            ) AS closed_cnt,
+                            COUNT(*) FILTER (
+                                WHERE status NOT IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid')
+                                  AND LOWER(COALESCE(status, '')) NOT LIKE '%%incumbent%%'
+                                  AND (
+                                      LOWER(COALESCE(status, '')) LIKE '%%in progress%%'
+                                      OR LOWER(COALESCE(status, '')) LIKE '%%submitted%%'
+                                      OR LOWER(COALESCE(status, '')) LIKE '%%proposal%%'
+                                      OR LOWER(COALESCE(status, '')) LIKE '%%awarded%%'
+                                  )
+                            ) AS in_progress_cnt,
+                            COUNT(*) FILTER (
+                                WHERE status NOT IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid')
+                                  AND LOWER(COALESCE(status, '')) NOT LIKE '%%incumbent%%'
+                                  AND LOWER(COALESCE(status, '')) NOT LIKE '%%in progress%%'
+                                  AND LOWER(COALESCE(status, '')) NOT LIKE '%%submitted%%'
+                                  AND LOWER(COALESCE(status, '')) NOT LIKE '%%proposal%%'
+                                  AND LOWER(COALESCE(status, '')) NOT LIKE '%%awarded%%'
+                            ) AS live_open_cnt,
+                            COUNT(*) FILTER (
+                                WHERE UPPER(COALESCE(go_no_go, '')) = 'STRONG GO'
+                                  AND status NOT IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid')
+                            ) AS strong_go_cnt
+                        FROM "InstitutionalBids";
+                    ''')
+                    t_row = cur.fetchone()
+                    if t_row:
+                        inst_tab_counts['all'] = int(t_row['all_cnt'] or 0)
+                        inst_tab_counts['incumbent'] = int(t_row['incumbent_cnt'] or 0)
+                        inst_tab_counts['closed'] = int(t_row['closed_cnt'] or 0)
+                        inst_tab_counts['in_progress'] = int(t_row['in_progress_cnt'] or 0)
+                        inst_tab_counts['live_open'] = int(t_row['live_open_cnt'] or 0)
+                        inst_tab_counts['strong_go'] = int(t_row['strong_go_cnt'] or 0)
+
+                    cur.execute('''
+                        SELECT
+                            (SELECT COUNT(*) FROM "BidDocuments" WHERE institutional_bid_id IS NOT NULL AND file_bytes IS NOT NULL) AS cloud_docs_total,
+                            (SELECT COUNT(*) FROM "BidAddenda" WHERE institutional_bid_id IS NOT NULL AND COALESCE(is_acknowledged, FALSE) = FALSE) AS unack_addenda_total;
+                    ''')
+                    v_row = cur.fetchone()
+                    if v_row:
+                        inst_tab_counts['cloud_docs_total'] = int(v_row['cloud_docs_total'] or 0)
+                        inst_tab_counts['unack_addenda_total'] = int(v_row['unack_addenda_total'] or 0)
+
                     inst_where_clauses = []
                     inst_params = []
+                    if active_view == 'institutional_bids' and not is_json_export:
+                        if inst_tab == 'live_open':
+                            inst_where_clauses.append(
+                                "(ib.status NOT IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid') "
+                                "AND LOWER(COALESCE(ib.status, '')) NOT LIKE '%%incumbent%%' "
+                                "AND LOWER(COALESCE(ib.status, '')) NOT LIKE '%%in progress%%' "
+                                "AND LOWER(COALESCE(ib.status, '')) NOT LIKE '%%submitted%%' "
+                                "AND LOWER(COALESCE(ib.status, '')) NOT LIKE '%%proposal%%' "
+                                "AND LOWER(COALESCE(ib.status, '')) NOT LIKE '%%awarded%%')"
+                            )
+                        elif inst_tab == 'in_progress':
+                            inst_where_clauses.append(
+                                "(ib.status NOT IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid') "
+                                "AND LOWER(COALESCE(ib.status, '')) NOT LIKE '%%incumbent%%' "
+                                "AND (LOWER(COALESCE(ib.status, '')) LIKE '%%in progress%%' "
+                                "OR LOWER(COALESCE(ib.status, '')) LIKE '%%submitted%%' "
+                                "OR LOWER(COALESCE(ib.status, '')) LIKE '%%proposal%%' "
+                                "OR LOWER(COALESCE(ib.status, '')) LIKE '%%awarded%%'))"
+                            )
+                        elif inst_tab == 'incumbent':
+                            inst_where_clauses.append("LOWER(COALESCE(ib.status, '')) LIKE '%%incumbent%%'")
+                        elif inst_tab == 'closed':
+                            inst_where_clauses.append("ib.status IN ('Closed / Expired', 'Lost', 'Archived', 'No-Bid')")
+
                     if search_q and active_view == 'institutional_bids':
                         s_clauses, s_params = parse_advanced_search(search_q, 'institutional_bids')
                         inst_where_clauses.extend(s_clauses)
@@ -1219,15 +1316,26 @@ def admin_operations():
                         cur.execute(f'SELECT COUNT(*) FROM "InstitutionalBids" ib {inst_where_str}', tuple(inst_params))
                         inst_count_row = cur.fetchone()
                         inst_bids_count = inst_count_row[0] if inst_count_row else 0
+                    else:
+                        inst_bids_count = inst_tab_counts['all']
 
                     if active_view == 'institutional_bids':
                         total_pages = (inst_bids_count + per_page - 1) // per_page or 1
 
                     inst_nulls_clause = "NULLS LAST"
+                    if not sort_by and active_view == 'institutional_bids' and inst_tab in ('live_open', 'in_progress'):
+                        inst_order_sql = "COALESCE(ib.fit_score, 0) DESC, ib.bid_due_date ASC NULLS LAST, ib.id DESC"
+                    else:
+                        inst_order_sql = f"{ib_sort} {ib_dir} {inst_nulls_clause}, ib.id DESC"
+
                     cur.execute(f'''
                         SELECT ib.*,
                                COALESCE(ga.activity_count, 0) as activity_count,
-                               ga.last_contact
+                               ga.last_contact,
+                               COALESCE(bd.doc_count, 0) as doc_count,
+                               COALESCE(bd.cloud_doc_count, 0) as cloud_doc_count,
+                               COALESCE(ba.total_addenda_count, 0) as total_addenda_count,
+                               COALESCE(ba.unack_addenda_count, 0) as unack_addenda_count
                         FROM "InstitutionalBids" ib
                         LEFT JOIN (
                             SELECT parent_id,
@@ -1237,8 +1345,24 @@ def admin_operations():
                             WHERE parent_type = 'InstitutionalBid'
                             GROUP BY parent_id
                         ) ga ON ga.parent_id = ib.id
+                        LEFT JOIN (
+                            SELECT institutional_bid_id,
+                                   COUNT(*) as doc_count,
+                                   COUNT(*) FILTER (WHERE file_bytes IS NOT NULL) as cloud_doc_count
+                            FROM "BidDocuments"
+                            WHERE institutional_bid_id IS NOT NULL
+                            GROUP BY institutional_bid_id
+                        ) bd ON bd.institutional_bid_id = ib.id
+                        LEFT JOIN (
+                            SELECT institutional_bid_id,
+                                   COUNT(*) as total_addenda_count,
+                                   COUNT(*) FILTER (WHERE COALESCE(is_acknowledged, FALSE) = FALSE) as unack_addenda_count
+                            FROM "BidAddenda"
+                            WHERE institutional_bid_id IS NOT NULL
+                            GROUP BY institutional_bid_id
+                        ) ba ON ba.institutional_bid_id = ib.id
                         {inst_where_str}
-                        ORDER BY {ib_sort} {ib_dir} {inst_nulls_clause}, ib.id DESC
+                        ORDER BY {inst_order_sql}
                         LIMIT %s OFFSET %s
                     ''', tuple(inst_params + [per_page, offset]))
                     raw_inst_bids = cur.fetchall()
@@ -1255,13 +1379,28 @@ def admin_operations():
                                 parsed_compliance = None
                         row_dict['parsed_compliance'] = parsed_compliance
 
-                        for dk in ['pre_bid_datetime', 'site_walk_datetime', 'bid_due_date', 'public_opening_datetime', 'created_at', 'updated_at', 'last_contact']:
+                        ai_rev = row_dict.get('ai_review_json')
+                        if isinstance(ai_rev, str) and ai_rev.strip().startswith('{'):
+                            try:
+                                ai_rev = json.loads(ai_rev)
+                            except Exception:
+                                ai_rev = None
+                        row_dict['parsed_ai_review'] = ai_rev if isinstance(ai_rev, dict) else None
+
+                        for dk in ['pre_bid_datetime', 'site_walk_datetime', 'bid_due_date', 'public_opening_datetime', 'created_at', 'updated_at', 'last_contact', 'review_updated_at']:
                             v = row_dict.get(dk)
                             if v and hasattr(v, 'astimezone'):
                                 row_dict[dk] = v.astimezone(central_tz)
 
                         processed_inst_bids.append(row_dict)
                     institutional_bids = processed_inst_bids
+
+                if active_view == 'institutional_bids':
+                    try:
+                        from core.services.credential_sentinel import get_bid_compliance_packet_status
+                        bid_compliance_packet = get_bid_compliance_packet_status()
+                    except Exception:
+                        pass
             except Exception as inst_err:
                 conn.rollback()
                 current_app.logger.warning(f"[OPERATIONS] InstitutionalBids fetch warning: {inst_err}")
@@ -1734,6 +1873,8 @@ def admin_operations():
                          active_technicians=active_technicians,
                          construction_bids=construction_bids, bids_count=bids_count,
                          institutional_bids=institutional_bids, inst_bids_count=inst_bids_count,
+                         inst_tab=inst_tab, inst_tab_counts=inst_tab_counts,
+                         bid_compliance_packet=bid_compliance_packet,
                          government_programs=government_programs, gov_programs_count=gov_programs_count,
                          general_contractors=general_contractors, general_contractors_count=general_contractors_count,
                          marketing_campaigns=marketing_campaigns, mkt_campaigns_count=mkt_campaigns_count,

@@ -8880,6 +8880,287 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
             conn.commit()
             conn.close()
 
+    def test_65_enterprise_institutions_vault_review_and_desk_ui(self):
+        """
+        Enterprise Institutions Module (Phases 1-3) Regression Gate:
+        1. Migration 060 idempotency & PostgreSQL BYTEA cloud document vault streaming.
+        2. Page-cited Go/No-Go review fetch, bid stage/pricing update, and addendum ack APIs.
+        3. Unified Institutions Desk UI tabs (Live Open / In Progress / Incumbent / Closed),
+           Standard Bid Compliance Packet monitor, and modal DOM pruning on other views.
+        """
+        import uuid
+        from core.services.database import get_db
+        from core.services.credential_sentinel import get_bid_compliance_packet_status
+        from core.services.institutional_bid_intelligence import store_bid_document_bytes
+        from database.schema_engine import apply_migration_060_enterprise_institutions_core
+
+        db_url = app.config["DATABASE_URL"]
+        conn = get_db(db_url)
+        uid = uuid.uuid4().hex[:6].upper()
+        bid_id = None
+        doc_id = None
+        addendum_id = None
+        try:
+            # 1. Verify Migration 060 idempotency
+            m60 = apply_migration_060_enterprise_institutions_core(conn)
+            self.assertIn("expired_bids_archived", m60)
+
+            # 2. Verify Bid Compliance Packet helper (5 items, zero new tables)
+            pkt = get_bid_compliance_packet_status()
+            self.assertEqual(pkt["total_count"], 5)
+            self.assertEqual(len(pkt["items"]), 5)
+
+            # 3. Insert isolated InstitutionalBid, BYTEA doc, and Addendum
+            with conn.cursor() as cur:
+                cur.execute(
+                    '''
+                    INSERT INTO "InstitutionalBids" (
+                        solicitation_number, title, agency_name, sector, portal_name,
+                        status, go_no_go, fit_score, cleanable_sqft, facilities_count,
+                        contract_term_months, bid_due_date, ai_review_json
+                    ) VALUES (
+                        %s, %s, 'Texas Test Agency', 'State Agency', 'Texas ESBD',
+                        'Active Solicitation', 'STRONG GO', 92, 42000, 1, 24,
+                        NOW() + INTERVAL '20 days',
+                        '{"verdict": "STRONG GO", "fit_score": 92, "executive_summary": "Strong cleaning scope fit.", "recommended_next_step": "Submit bid."}'::jsonb
+                    ) RETURNING id;
+                    ''',
+                    (f"TEST-INST-{uid}", f"Test Janitorial RFP {uid}"),
+                )
+                bid_id = cur.fetchone()[0]
+                cur.execute(
+                    '''
+                    INSERT INTO "BidAddenda" (
+                        bid_type, institutional_bid_id, addendum_number,
+                        summary_of_changes, is_acknowledged
+                    ) VALUES ('InstitutionalBid', %s, 'ADD-01', 'Due time updated to 2PM CT', FALSE)
+                    RETURNING id;
+                    ''',
+                    (bid_id,),
+                )
+                addendum_id = cur.fetchone()[0]
+            conn.commit()
+
+            sample_bytes = b"HWB Enterprise Bid Room Cloud Verification Document"
+            doc_id, inserted, _ = store_bid_document_bytes(
+                conn,
+                institutional_bid_id=bid_id,
+                filename=f"RFP_{uid}.txt",
+                file_bytes=sample_bytes,
+                mime_type="text/plain",
+            )
+            self.assertTrue(inserted)
+            self.assertIsNotNone(doc_id)
+
+            auth_client = self.get_auth_client()
+
+            # 4. Verify BYTEA download route + documents metadata
+            r_docs = auth_client.get(f"/api/v1/bids/{bid_id}/documents")
+            self.assertEqual(r_docs.status_code, 200)
+            docs_json = r_docs.get_json()
+            self.assertEqual(docs_json["status"], "success")
+            self.assertTrue(any(d["id"] == doc_id and d["has_cloud_bytes"] for d in docs_json["documents"]))
+
+            r_dl = auth_client.get(f"/api/v1/bids/documents/{doc_id}/download")
+            self.assertEqual(r_dl.status_code, 200)
+            self.assertEqual(r_dl.data, sample_bytes)
+
+            # 5. Verify AI review GET, bid update POST, and addendum acknowledge POST
+            r_rev = auth_client.get(f"/api/v1/institutional-bids/{bid_id}/review")
+            self.assertEqual(r_rev.status_code, 200)
+            self.assertEqual(r_rev.get_json()["verdict"], "STRONG GO")
+
+            r_upd = auth_client.post(
+                f"/api/v1/institutional-bids/{bid_id}/update",
+                json={
+                    "status": "In Progress — Preparing Bid",
+                    "cleanable_sqft": 45000,
+                    "monthly_base_rate": 6200.00,
+                    "annual_base_rate": 74400.00,
+                    "hwb_bid_total": 148800.00,
+                },
+            )
+            self.assertEqual(r_upd.status_code, 200)
+            self.assertEqual(r_upd.get_json()["bid_status"], "In Progress — Preparing Bid")
+
+            r_ack = auth_client.post(f"/api/v1/bids/addenda/{addendum_id}/acknowledge", json={})
+            self.assertEqual(r_ack.status_code, 200)
+            self.assertEqual(r_ack.get_json()["status"], "success")
+
+            r_sync = auth_client.post("/api/v1/institutional-bids/sync-portals", json={})
+            self.assertEqual(r_sync.status_code, 200)
+            self.assertEqual(r_sync.get_json()["status"], "success")
+
+            # 6. Verify Unified Institutions Desk UI tabs, Bid Packet bar, & modal DOM pruning
+            r_ui = auth_client.get("/admin/operations?view=institutional_bids&inst_tab=in_progress")
+            self.assertEqual(r_ui.status_code, 200)
+            html_ui = r_ui.get_data(as_text=True)
+            for expected in (
+                "Live Open",
+                "In Progress",
+                "Incumbent Watchlist",
+                "Closed / Expired",
+                "HWB Reusable Bid Packet Checklist",
+                'id="modal-institutional-bid-hub"',
+                f"TEST-INST-{uid}",
+            ):
+                self.assertIn(expected, html_ui)
+
+            r_acc = auth_client.get("/admin/operations?view=accounts")
+            self.assertEqual(r_acc.status_code, 200)
+            self.assertNotIn('id="modal-institutional-bid-hub"', r_acc.get_data(as_text=True))
+        finally:
+            conn.rollback()
+            with conn.cursor() as cur:
+                if bid_id:
+                    cur.execute('DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = %s;', ("InstitutionalBid", bid_id))
+                    cur.execute('DELETE FROM "BidAddenda" WHERE institutional_bid_id = %s;', (bid_id,))
+                    cur.execute('DELETE FROM "BidDocuments" WHERE institutional_bid_id = %s;', (bid_id,))
+                    cur.execute('DELETE FROM "InstitutionalBids" WHERE id = %s;', (bid_id,))
+            conn.commit()
+            conn.close()
+
+    def test_66_phase4_start_bidding_proposal_docx_xlsx_and_presubmit_gate(self):
+        """
+        Phase 4 Post-GO Bid Execution Regression Gate:
+        1. POST /start-bidding moves bid to In Progress — Bidding and generates checklist.
+        2. POST /checklist saves checkmarks; POST /rfi-stage logs BidRFIs + PendingOutbox.
+        3. POST /generate-package builds standards-compliant .docx + .xlsx in BidDocuments (BYTEA)
+           with live Excel formulas and OOXML repeat headers/cantSplit.
+        4. Pre-Submit Gate blocks submission until addenda are acknowledged, then marks Submitted.
+        5. POST /debrief-request stages Texas Open Records request in PendingOutbox.
+        """
+        import io as _io
+        import uuid
+        import zipfile
+        from openpyxl import load_workbook
+        from core.services.database import get_db
+
+        db_url = app.config["DATABASE_URL"]
+        conn = get_db(db_url)
+        uid = uuid.uuid4().hex[:6].upper()
+        bid_id = None
+        addendum_id = None
+        outbox_ids = []
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    '''
+                    INSERT INTO "InstitutionalBids" (
+                        solicitation_number, title, agency_name, sector, portal_name,
+                        procurement_officer, officer_email, status, go_no_go, fit_score,
+                        cleanable_sqft, facilities_count, contract_term_months,
+                        hwb_bid_total, monthly_base_rate, annual_base_rate,
+                        bid_due_date, ai_review_json
+                    ) VALUES (
+                        %s, %s, 'Texas Phase 4 Agency', 'State Agency', 'Texas ESBD',
+                        'Jane Buyer', %s, 'Active Solicitation', 'STRONG GO', 95,
+                        35000, 1, 24, 144000.00, 6000.00, 72000.00,
+                        NOW() + INTERVAL '14 days',
+                        '{"verdict": "STRONG GO", "fit_score": 95, "executive_summary": "Ideal fit.", "required_forms_checklist": ["Form CIQ (RFP.pdf, p. 4)", "Pricing Schedule (RFP.pdf, p. 9)"]}'::jsonb
+                    ) RETURNING id;
+                    ''',
+                    (f"PH4-{uid}", f"Phase 4 Janitorial Bid {uid}", f"buyer.{uid.lower()}@agency.texas.gov"),
+                )
+                bid_id = cur.fetchone()[0]
+                cur.execute(
+                    '''
+                    INSERT INTO "BidAddenda" (
+                        bid_type, institutional_bid_id, addendum_number,
+                        summary_of_changes, is_acknowledged
+                    ) VALUES ('InstitutionalBid', %s, 'ADD-P4', 'Walkthrough time updated', FALSE)
+                    RETURNING id;
+                    ''',
+                    (bid_id,),
+                )
+                addendum_id = cur.fetchone()[0]
+            conn.commit()
+
+            auth_client = self.get_auth_client()
+
+            # 1. Start Bidding
+            r_start = auth_client.post(f"/api/v1/institutional-bids/{bid_id}/start-bidding", json={"push_calendar": False})
+            self.assertEqual(r_start.status_code, 200, r_start.get_data(as_text=True))
+            d_start = r_start.get_json()
+            self.assertEqual(d_start["bid_status"], "In Progress — Bidding")
+            checklist = d_start["execution"]["checklist"]
+            self.assertGreaterEqual(len(checklist), 6)
+
+            # 2. Update Checklist
+            checklist[0]["done"] = True
+            r_chk = auth_client.post(f"/api/v1/institutional-bids/{bid_id}/checklist", json={"checklist": checklist})
+            self.assertEqual(r_chk.status_code, 200)
+            self.assertGreaterEqual(r_chk.get_json()["done_count"], 1)
+
+            # 3. Stage RFI -> BidRFIs + PendingOutbox
+            r_rfi = auth_client.post(
+                f"/api/v1/institutional-bids/{bid_id}/rfi-stage",
+                json={"subject": "Consumables Scope", "question": "Does the agency furnish paper goods?", "stage_outbox": True},
+            )
+            self.assertEqual(r_rfi.status_code, 201, r_rfi.get_data(as_text=True))
+            d_rfi = r_rfi.get_json()
+            self.assertEqual(d_rfi["rfi_number"], "RFI-01")
+            self.assertIsNotNone(d_rfi["outbox_id"])
+            outbox_ids.append(d_rfi["outbox_id"])
+
+            # 4. Generate Branded Proposal (.docx) & Pricing Workbook (.xlsx) into BYTEA vault
+            r_pkg = auth_client.post(f"/api/v1/institutional-bids/{bid_id}/generate-package", json={})
+            self.assertEqual(r_pkg.status_code, 200, r_pkg.get_data(as_text=True))
+            pkg = r_pkg.get_json()["package"]
+            self.assertTrue(pkg["proposal_name"].endswith(".docx"))
+            self.assertTrue(pkg["pricing_name"].endswith(".xlsx"))
+
+            r_docx = auth_client.get(pkg["proposal_url"])
+            self.assertEqual(r_docx.status_code, 200)
+            with zipfile.ZipFile(_io.BytesIO(r_docx.data), "r") as zf:
+                doc_xml = zf.read("word/document.xml").decode("utf-8")
+                self.assertIn(f"PH4-{uid}", doc_xml)
+                self.assertIn("w:tblHeader", doc_xml)
+                self.assertIn("w:cantSplit", doc_xml)
+
+            r_xlsx = auth_client.get(pkg["pricing_url"])
+            self.assertEqual(r_xlsx.status_code, 200)
+            wb = load_workbook(_io.BytesIO(r_xlsx.data), data_only=False)
+            ws = wb.active
+            self.assertIsNotNone(ws.freeze_panes)
+            all_vals = [str(cell.value or "") for row in ws.iter_rows() for cell in row]
+            self.assertTrue(any("=SUM(" in v for v in all_vals), "Pricing workbook must include live Excel SUM formulas")
+            wb.close()
+
+            # 5. Pre-Submit Gate blocks while addendum is unreviewed
+            r_gate_blocked = auth_client.get(f"/api/v1/institutional-bids/{bid_id}/pre-submit-check")
+            self.assertEqual(r_gate_blocked.status_code, 200)
+            self.assertFalse(r_gate_blocked.get_json()["gate"]["ready"])
+
+            r_sub_blocked = auth_client.post(f"/api/v1/institutional-bids/{bid_id}/submit", json={"confirmation_ref": "CONF-1"})
+            self.assertEqual(r_sub_blocked.status_code, 400)
+
+            # Acknowledge addendum -> Submit succeeds
+            r_ack = auth_client.post(f"/api/v1/bids/addenda/{addendum_id}/acknowledge", json={})
+            self.assertEqual(r_ack.status_code, 200)
+
+            r_sub_ok = auth_client.post(f"/api/v1/institutional-bids/{bid_id}/submit", json={"confirmation_ref": f"CONF-{uid}"})
+            self.assertEqual(r_sub_ok.status_code, 200, r_sub_ok.get_data(as_text=True))
+            self.assertEqual(r_sub_ok.get_json()["bid_status"], "Bid Submitted")
+
+            # 6. Open Records Debrief Stager
+            r_deb = auth_client.post(f"/api/v1/institutional-bids/{bid_id}/debrief-request", json={})
+            self.assertEqual(r_deb.status_code, 201)
+            outbox_ids.append(r_deb.get_json()["outbox_id"])
+        finally:
+            conn.rollback()
+            with conn.cursor() as cur:
+                if outbox_ids:
+                    cur.execute('DELETE FROM "PendingOutbox" WHERE id = ANY(%s);', (outbox_ids,))
+                if bid_id:
+                    cur.execute('DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = %s;', ("InstitutionalBid", bid_id))
+                    cur.execute('DELETE FROM "BidRFIs" WHERE institutional_bid_id = %s;', (bid_id,))
+                    cur.execute('DELETE FROM "BidAddenda" WHERE institutional_bid_id = %s;', (bid_id,))
+                    cur.execute('DELETE FROM "BidDocuments" WHERE institutional_bid_id = %s;', (bid_id,))
+                    cur.execute('DELETE FROM "InstitutionalBids" WHERE id = %s;', (bid_id,))
+            conn.commit()
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2143,67 +2143,131 @@
         </div>
         {% endif %}
 
-        <!-- View: Institutional & Public Sector Solicitations (HWB-QMS-11.6) -->
+        <!-- View: Institutional & Public Sector Solicitations -->
         {% if current_user.role in ['Executive', 'Admin'] or (current_user.has_permission and current_user.has_permission('bids', 'view')) %}
         <div id="view-institutional-bids" class="isc-view" style="display: {% if active_view == 'institutional_bids' %}block{% else %}none{% endif %};">
             {% if active_view == 'institutional_bids' %}
-            {% set ns_inst = namespace(total_val=0, total_monthly=0, total_sqft=0, active_count=0) %}
+            {% set ns_inst = namespace(total_val=0, total_monthly=0, total_sqft=0) %}
             {% for ib in institutional_bids %}
                 {% set ns_inst.total_val = ns_inst.total_val + (ib.hwb_bid_total or 0) %}
                 {% set ns_inst.total_monthly = ns_inst.total_monthly + (ib.monthly_base_rate or 0) %}
                 {% set ns_inst.total_sqft = ns_inst.total_sqft + (ib.cleanable_sqft or 0) %}
-                {% if ib.status not in ['Lost', 'Archived'] %}
-                    {% set ns_inst.active_count = ns_inst.active_count + 1 %}
-                {% endif %}
             {% endfor %}
 
             <!-- Institutional Pipeline Metrics Header -->
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2rem;">
-                <div class="isc-card" style="padding: 1.25rem; border-left: 4px solid #6366f1; background: #ffffff;">
-                    <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.05em;">Institutional Solicitations</div>
-                    <div style="font-size: 1.75rem; font-weight: 900; color: var(--slate-900); margin-top: 0.25rem;">{{ ns_inst.active_count }} <span style="font-size: 0.85rem; font-weight: 700; color: var(--slate-400);">Public RFBs/RFPs</span></div>
-                    <div style="font-size: 0.72rem; color: #4f46e5; font-weight: 700; margin-top: 0.35rem;"><i class="fas fa-landmark"></i> Tollway & Higher Education</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #059669; background: #ffffff;">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">Live Open Bids</div>
+                    <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ inst_tab_counts.live_open }} <span style="font-size: 0.82rem; font-weight: 600; color: #059669;">({{ inst_tab_counts.strong_go }} Strong Go)</span></div>
+                    <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.25rem;">Texas ESBD, SAM.gov &amp; Cooperative Portals</div>
                 </div>
-                <div class="isc-card" style="padding: 1.25rem; border-left: 4px solid #0284c7; background: #ffffff;">
-                    <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.05em;">Institutional Footprint</div>
-                    <div style="font-size: 1.75rem; font-weight: 900; color: var(--slate-900); margin-top: 0.25rem;">{{ "{:,}".format(ns_inst.total_sqft|int) }} <span style="font-size: 0.85rem; font-weight: 700; color: var(--slate-400);">SF</span></div>
-                    <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700; margin-top: 0.35rem;"><i class="fas fa-layer-group"></i> Operations Centers & Plazas</div>
+                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #4f46e5; background: #ffffff;">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">In Progress Pursuits</div>
+                    <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ inst_tab_counts.in_progress }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--slate-400);">Active Bids</span></div>
+                    <div style="font-size: 0.72rem; color: #4f46e5; font-weight: 600; margin-top: 0.25rem;">{{ inst_tab_counts.incumbent }} Incumbent Watchlist &bull; {{ inst_tab_counts.closed }} Archived</div>
                 </div>
-                <div class="isc-card" style="padding: 1.25rem; border-left: 4px solid #10b981; background: #ffffff;">
-                    <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.05em;">Contract Evaluated Total</div>
-                    <div style="font-size: 1.75rem; font-weight: 900; color: #047857; margin-top: 0.25rem;">${{ "{:,.2f}".format(ns_inst.total_val) }}</div>
-                    <div style="font-size: 0.72rem; color: #059669; font-weight: 700; margin-top: 0.35rem;"><i class="fas fa-file-contract"></i> Multi-Year Firm-Fixed</div>
+                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #0284c7; background: #ffffff;">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">Cloud Documents &amp; Addenda</div>
+                    <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ inst_tab_counts.cloud_docs_total }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--slate-400);">Saved Files</span></div>
+                    <div style="font-size: 0.72rem; font-weight: 700; margin-top: 0.25rem; color: {% if inst_tab_counts.unack_addenda_total > 0 %}#b45309{% else %}#059669{% endif %};">
+                        {% if inst_tab_counts.unack_addenda_total > 0 %}
+                        {{ inst_tab_counts.unack_addenda_total }} Unreviewed Addenda Alert{{ 's' if inst_tab_counts.unack_addenda_total != 1 else '' }}
+                        {% else %}
+                        All Addenda Reviewed
+                        {% endif %}
+                    </div>
                 </div>
-                <div class="isc-card" style="padding: 1.25rem; border-left: 4px solid #8b5cf6; background: #ffffff;">
-                    <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.05em;">Monthly Recurring Base (MRR)</div>
-                    <div style="font-size: 1.75rem; font-weight: 900; color: #6d28d9; margin-top: 0.25rem;">${{ "{:,.2f}".format(ns_inst.total_monthly) }} <span style="font-size: 0.85rem; font-weight: 700; color: var(--slate-400);">/mo</span></div>
-                    <div style="font-size: 0.72rem; color: #7c3aed; font-weight: 700; margin-top: 0.35rem;"><i class="fas fa-sync"></i> Scheduled Operational Billing</div>
+                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid {% if bid_compliance_packet.action_needed_count > 0 %}#d97706{% else %}#059669{% endif %}; background: #ffffff;">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">Standard Bid Packet</div>
+                    <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ bid_compliance_packet.ready_count }}/{{ bid_compliance_packet.total_count }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--slate-400);">Ready</span></div>
+                    <div style="font-size: 0.72rem; font-weight: 600; margin-top: 0.25rem; color: {% if bid_compliance_packet.action_needed_count > 0 %}#b45309{% else %}#059669{% endif %};">
+                        {% if bid_compliance_packet.action_needed_count > 0 %}
+                        {{ bid_compliance_packet.action_needed_count }} Item{{ 's' if bid_compliance_packet.action_needed_count != 1 else '' }} Need Attention
+                        {% else %}
+                        All Core Documents Current
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
+            <!-- HWB Reusable Standard Bid Compliance Packet Strip -->
+            {% if bid_compliance_packet and bid_compliance_packet['items'] %}
+            <details class="isc-card" style="padding: 0.85rem 1.15rem; margin-bottom: 1.25rem; background: #ffffff; border: 1px solid var(--slate-200);">
+                <summary style="cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                        <span style="font-size: 0.82rem; font-weight: 800; color: var(--slate-900);">HWB Reusable Bid Packet Checklist</span>
+                        <span style="font-size: 0.72rem; color: var(--slate-500);">SAM.gov, W-9, Insurance COI, Capability Statement &amp; 3 References</span>
+                    </div>
+                    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;">
+                        {% for pkt in bid_compliance_packet['items'] %}
+                        <span style="font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 6px; border: 1px solid {% if pkt.status == 'READY' %}#bbf7d0{% elif pkt.status == 'WARNING' %}#fde68a{% else %}#fecaca{% endif %}; background: {% if pkt.status == 'READY' %}#f0fdf4{% elif pkt.status == 'WARNING' %}#fffbeb{% else %}#fef2f2{% endif %}; color: {% if pkt.status == 'READY' %}#166534{% elif pkt.status == 'WARNING' %}#92400e{% else %}#991b1b{% endif %};">
+                            {{ pkt.name }}: {{ pkt.badge_label }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </summary>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.9rem; padding-top: 0.85rem; border-top: 1px solid var(--slate-100);">
+                    {% for pkt in bid_compliance_packet['items'] %}
+                    <div style="padding: 0.7rem 0.85rem; border-radius: 8px; background: #f8fafc; border: 1px solid var(--slate-200);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.78rem; font-weight: 800; color: var(--slate-900);">{{ pkt.name }}</span>
+                            <span style="font-size: 0.68rem; font-weight: 700; color: {% if pkt.status == 'READY' %}#166534{% elif pkt.status == 'WARNING' %}#92400e{% else %}#991b1b{% endif %};">{{ pkt.badge_label }}</span>
+                        </div>
+                        <div style="font-size: 0.72rem; color: var(--slate-600); margin-top: 0.25rem;">{{ pkt.detail }}</div>
+                        <div style="font-size: 0.7rem; color: var(--slate-400); margin-top: 0.2rem;">Renewal / Target: {{ pkt.expiry_date }}{% if pkt.days_remaining is not none %} ({{ pkt.days_remaining }}d){% endif %}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endif %}
+
             <!-- Main Institutional Data Card -->
             <div class="isc-card fluid-data">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
                     <div>
-                        <h2 style="font-size: 1.25rem; font-weight: 900; color: var(--slate-900); margin: 0; display: flex; align-items: center; gap: 0.65rem;">
-                            <i class="fas fa-landmark" style="color: #6366f1;"></i> Institutional & Public Sector Solicitations
+                        <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--slate-900); margin: 0;">
+                            Institutional &amp; Public Sector Bidding Desk
                         </h2>
-                        <p style="color: var(--slate-500); font-size: 0.825rem; font-weight: 500; margin: 0.25rem 0 0 0;">
-                            Find city and school cleaning jobs, check pay requirements, track bid paperwork, and submit price proposals.
+                        <p style="color: var(--slate-500); font-size: 0.82rem; font-weight: 500; margin: 0.2rem 0 0 0;">
+                            Review mined city, state, school, and federal cleaning opportunities, inspect saved RFP documents, check addenda, and price proposals.
                         </p>
                     </div>
-                    <div style="display: flex; gap: 0.75rem; align-items: center;">
-                        <form method="GET" action="{{ url_for('admin_operations') }}" style="display: flex; gap: 0.5rem; margin: 0; align-items: center;">
+                    <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+                        <form method="GET" action="{{ url_for('admin_operations') }}" style="display: flex; gap: 0.45rem; margin: 0; align-items: center;">
                             <input type="hidden" name="view" value="institutional_bids">
+                            <input type="hidden" name="inst_tab" value="{{ inst_tab }}">
                             <div style="position: relative;">
-                                <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search solicitations, agency, officer..." class="sigma-cell-input" style="height: 36px; min-width: 260px; font-size: 0.8rem; padding-right: 2rem;">
-                                <button type="button" onclick="openModal('modal-search-help')" style="position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--slate-400); cursor: pointer; font-size: 0.8rem;" title="Search tips and boolean filters">ⓘ</button>
+                                <label for="inst-bids-search" class="sr-only">Search institutional bids</label>
+                                <input id="inst-bids-search" type="text" name="q" value="{{ search_q or '' }}" placeholder="Search agency, bid #, or title..." class="sigma-cell-input" style="height: 36px; min-width: 240px; font-size: 0.8rem; padding-right: 2rem;">
+                                <button type="button" onclick="openModal('modal-search-help')" style="position: absolute; right: 0.55rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--slate-400); cursor: pointer; font-size: 0.8rem;" aria-label="Search help" title="Search tips">ⓘ</button>
                             </div>
-                            <button type="submit" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 1rem; font-size: 0.78rem;" aria-label="Search Institutional Bids" title="Search institutions by school district, government agency, or bid title">
-                                <i class="fas fa-search"></i>
-                            </button>
+                            <button type="submit" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 0.9rem; font-size: 0.78rem; border-radius: 6px;" aria-label="Search Institutional Bids">Search</button>
                         </form>
+                        {% if current_user.role in ['Executive', 'Admin'] or (current_user.has_permission and current_user.has_permission('bids', 'edit')) %}
+                        <button type="button" onclick="syncInstitutionalPortals(this)" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px; color: #0369a1; border-color: #bae6fd; background: #f0f9ff;">
+                            Sync Live Portals
+                        </button>
+                        {% endif %}
                     </div>
+                </div>
+
+                <!-- Status Tabs Rack -->
+                <div class="sigma-tab-rack" style="display: flex; gap: 0.4rem; flex-wrap: wrap; border-bottom: 1px solid var(--slate-200); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+                    {% set inst_tabs = [
+                        ('live_open', 'Live Open', inst_tab_counts.live_open),
+                        ('in_progress', 'In Progress', inst_tab_counts.in_progress),
+                        ('incumbent', 'Incumbent Watchlist', inst_tab_counts.incumbent),
+                        ('closed', 'Closed / Expired', inst_tab_counts.closed),
+                        ('all', 'All Records', inst_tab_counts.all)
+                    ] %}
+                    {% for tab_key, tab_label, tab_cnt in inst_tabs %}
+                    <a href="{{ url_for('admin_operations', view='institutional_bids', inst_tab=tab_key, q=search_q or None) }}"
+                       class="isc-btn"
+                       style="height: 34px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid {% if inst_tab == tab_key %}#1e40af{% else %}var(--slate-200){% endif %}; background: {% if inst_tab == tab_key %}#1e40af{% else %}#f8fafc{% endif %}; color: {% if inst_tab == tab_key %}#ffffff{% else %}var(--slate-700){% endif %};">
+                        <span>{{ tab_label }}</span>
+                        <span style="font-size: 0.7rem; font-weight: 800; padding: 0.1rem 0.4rem; border-radius: 999px; background: {% if inst_tab == tab_key %}rgba(255,255,255,0.2){% else %}#e2e8f0{% endif %}; color: {% if inst_tab == tab_key %}#ffffff{% else %}var(--slate-700){% endif %};">{{ tab_cnt }}</span>
+                    </a>
+                    {% endfor %}
                 </div>
 
                 <!-- Table Container -->
@@ -2211,214 +2275,184 @@
                     <table class="sigma-table" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.82rem;">
                         <thead>
                             <tr style="background: #f8fafc; border-bottom: 1.5px solid var(--slate-200); text-align: left;">
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Solicitation & Agency</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Title & Scope</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Cleanable SF</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Bid Valuation & MRR</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Procurement Milestones</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Compliance Status</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Pipeline Status</th>
-                                <th style="padding: 0.75rem 1rem; font-weight: 800; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase; text-align: right;">Assets & Actions</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Solicitation &amp; Agency</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Opportunity &amp; Size</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Go / No-Go Review</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Deadlines &amp; Addenda</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Saved Docs</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Estimate &amp; Stage</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase; text-align: right;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for ib in institutional_bids %}
+                            {% set verdict = (ib.go_no_go or 'PENDING REVIEW')|upper %}
+                            {% set score_val = ib.fit_score or 0 %}
+                            {% set doc_cnt = ib.cloud_doc_count or ib.doc_count or ib.source_attachment_count or 0 %}
                             <tr style="border-bottom: 1px solid var(--slate-100); transition: background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                                <td style="padding: 0.85rem 1rem; vertical-align: top;">
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top;">
                                     <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                                         <span class="sigma-id-badge" onclick="copySigmaId(event, 'IB-#{{ '%03d'|format(ib.id) }}')" title="Click to copy IB-#{{ '%03d'|format(ib.id) }}">
                                             IB-#{{ "%03d"|format(ib.id) }} <i class="far fa-copy"></i>
                                         </span>
-                                        <span style="font-weight: 800; color: var(--brand); font-size: 0.85rem;">
+                                        <span style="font-weight: 800; color: var(--brand); font-size: 0.84rem;">
                                             {{ ib.solicitation_number }}
                                         </span>
                                     </div>
                                     <div style="font-weight: 700; color: var(--slate-800); margin-top: 0.2rem;">
                                         {{ ib.agency_name }}
                                     </div>
-                                    <div style="font-size: 0.72rem; color: var(--slate-400); margin-top: 0.15rem;">
-                                        <i class="fas fa-tag"></i> {{ ib.sector or 'Public Authority' }}
+                                    <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.15rem;">
+                                        {{ ib.portal_name or 'Public Portal' }}{% if ib.sector %} &bull; {{ ib.sector }}{% endif %}
                                     </div>
                                 </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top; max-width: 260px;">
-                                    <div style="font-weight: 800; color: var(--slate-900); line-height: 1.35;">
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top; max-width: 260px;">
+                                    <div style="font-weight: 700; color: var(--slate-900); line-height: 1.35;">
                                         {{ ib.title }}
                                     </div>
-                                    <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.35rem;">
-                                        Portal: <span style="font-weight: 700; color: var(--slate-700);">{{ ib.portal_name }}</span> (Doc #{{ ib.portal_doc_id }})
+                                    <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.3rem;">
+                                        {% if ib.cleanable_sqft %}{{ "{:,}".format(ib.cleanable_sqft|int) }} SF{% else %}Size TBD{% endif %}
+                                        &bull; {{ ib.facilities_count or 1 }} {{ 'Facility' if (ib.facilities_count or 1) == 1 else 'Facilities' }}
+                                        &bull; {{ ib.contract_term_months or 24 }} mo
                                     </div>
                                     {% if ib.procurement_officer %}
                                     <div style="font-size: 0.7rem; color: var(--slate-400); margin-top: 0.15rem;">
-                                        Buyer: {{ ib.procurement_officer }} {% if ib.officer_email %}&bull; {{ ib.officer_email }}{% endif %}
+                                        Buyer: {{ ib.procurement_officer }}
                                     </div>
                                     {% endif %}
                                 </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top;">
-                                    <div style="font-weight: 800; color: var(--slate-900); font-size: 0.95rem;">
-                                        {{ "{:,}".format(ib.cleanable_sqft|int) if ib.cleanable_sqft else 'N/A' }} SF
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top; max-width: 240px;">
+                                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                        {% if verdict == 'STRONG GO' %}
+                                        <span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; font-size: 0.7rem; font-weight: 800; padding: 0.18rem 0.5rem; border-radius: 6px;">STRONG GO</span>
+                                        {% elif verdict == 'CONDITIONAL GO' %}
+                                        <span style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: 0.7rem; font-weight: 800; padding: 0.18rem 0.5rem; border-radius: 6px;">CONDITIONAL GO</span>
+                                        {% elif verdict == 'NO-GO' %}
+                                        <span style="background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-size: 0.7rem; font-weight: 800; padding: 0.18rem 0.5rem; border-radius: 6px;">NO-GO</span>
+                                        {% else %}
+                                        <span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 0.7rem; font-weight: 700; padding: 0.18rem 0.5rem; border-radius: 6px;">PENDING REVIEW</span>
+                                        {% endif %}
+                                        {% if score_val > 0 %}
+                                        <span style="font-size: 0.74rem; font-weight: 800; color: var(--slate-800);">{{ score_val }}/100</span>
+                                        {% endif %}
                                     </div>
-                                    <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.2rem;">
-                                        {{ ib.facilities_count }} {{ 'Facility' if ib.facilities_count == 1 else 'Facilities / Sites' }}
+                                    {% if ib.parsed_ai_review and ib.parsed_ai_review.executive_summary %}
+                                    <div style="font-size: 0.72rem; color: var(--slate-600); margin-top: 0.3rem; line-height: 1.35;">
+                                        {{ ib.parsed_ai_review.executive_summary[:115] }}{% if ib.parsed_ai_review.executive_summary|length > 115 %}...{% endif %}
                                     </div>
-                                    <div style="font-size: 0.7rem; color: var(--slate-400); margin-top: 0.15rem;">
-                                        Term: {{ ib.contract_term_months or 24 }} Months
-                                    </div>
-                                </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top;">
-                                    <div style="font-weight: 900; color: #047857; font-size: 1rem;">
-                                        ${{ "{:,.2f}".format(ib.hwb_bid_total) if ib.hwb_bid_total else 'TBD' }}
-                                    </div>
-                                    {% if ib.monthly_base_rate %}
-                                    <div style="font-size: 0.78rem; font-weight: 800; color: #6d28d9; margin-top: 0.2rem;">
-                                        ${{ "{:,.2f}".format(ib.monthly_base_rate) }} <span style="font-size: 0.68rem; font-weight: 600; color: var(--slate-400);">/mo</span>
+                                    {% elif ib.parsed_ai_review and ib.parsed_ai_review.recommended_next_step %}
+                                    <div style="font-size: 0.72rem; color: var(--slate-600); margin-top: 0.3rem; line-height: 1.35;">
+                                        {{ ib.parsed_ai_review.recommended_next_step[:115] }}
                                     </div>
                                     {% endif %}
-                                    {% if ib.published_budget %}
-                                    <div style="font-size: 0.68rem; color: var(--slate-400); margin-top: 0.15rem;">
-                                        Budget: ${{ "{:,.2f}".format(ib.published_budget) }}
-                                    </div>
-                                    {% endif %}
                                 </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top; font-size: 0.75rem;">
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top; font-size: 0.75rem;">
+                                    {% if ib.bid_due_date %}
+                                    <div style="color: #991b1b; font-weight: 800;">
+                                        Due: {{ ib.bid_due_date.strftime('%m/%d/%Y') }}{% if ib.bid_due_date.hour != 0 or ib.bid_due_date.minute != 0 %} {{ ib.bid_due_date.strftime('%I:%M %p') }} CT{% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span style="color: var(--slate-400);">Date in RFP / Tracking</span>
+                                    {% endif %}
                                     {% if ib.pre_bid_datetime %}
-                                    <div style="color: #92400e; font-weight: 700; margin-bottom: 0.25rem;">
-                                        <i class="fas fa-video" style="color: #f59e0b;"></i> Pre-Bid: {{ ib.pre_bid_datetime.strftime('%m/%d/%Y %I:%M %p') }} CT
+                                    <div style="color: #92400e; font-weight: 600; margin-top: 0.2rem;">
+                                        Pre-Bid: {{ ib.pre_bid_datetime.strftime('%m/%d/%Y %I:%M %p') }} CT
                                     </div>
                                     {% endif %}
                                     {% if ib.site_walk_datetime %}
-                                    <div style="color: #1e40af; font-weight: 700; margin-bottom: 0.25rem;">
-                                        <i class="fas fa-walking" style="color: #3b82f6;"></i> Site Walk: {{ ib.site_walk_datetime.strftime('%m/%d/%Y %I:%M %p') }} CT
+                                    <div style="color: #1e40af; font-weight: 600; margin-top: 0.2rem;">
+                                        Site Walk: {{ ib.site_walk_datetime.strftime('%m/%d/%Y %I:%M %p') }} CT
                                     </div>
                                     {% endif %}
-                                    {% if ib.bid_due_date %}
-                                    <div style="color: #991b1b; font-weight: 800;">
-                                        {% if (ib.portal_name and 'USAspending' in ib.portal_name) or (ib.bid_due_date.hour == 17 and ib.bid_due_date.minute == 0) or (ib.bid_due_date.hour == 0 and ib.bid_due_date.minute == 0) %}
-                                        <i class="fas fa-calendar-alt" style="color: #ef4444;"></i> Expiration: {{ ib.bid_due_date.strftime('%m/%d/%Y') }}
-                                        {% else %}
-                                        <i class="fas fa-clock" style="color: #ef4444;"></i> Due: {{ ib.bid_due_date.strftime('%m/%d/%Y %I:%M %p') }} CT
-                                        {% endif %}
+                                    {% if ib.unack_addenda_count and ib.unack_addenda_count > 0 %}
+                                    <div style="margin-top: 0.3rem;">
+                                        <span style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; font-size: 0.68rem; font-weight: 800; padding: 0.15rem 0.45rem; border-radius: 6px; display: inline-block;">
+                                            {{ ib.unack_addenda_count }} New Addend{{ 'a' if ib.unack_addenda_count != 1 else 'um' }}
+                                        </span>
                                     </div>
-                                    {% endif %}
-                                    {% if not ib.pre_bid_datetime and not ib.bid_due_date %}
-                                    <span style="color: var(--slate-400); font-style: italic;">Public Records / Incumbent Tracking</span>
+                                    {% elif ib.total_addenda_count and ib.total_addenda_count > 0 %}
+                                    <div style="margin-top: 0.25rem; font-size: 0.7rem; color: #059669; font-weight: 700;">
+                                        {{ ib.total_addenda_count }} Addend{{ 'a' if ib.total_addenda_count != 1 else 'um' }} Reviewed
+                                    </div>
                                     {% endif %}
                                 </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top; max-width: 250px;">
-                                    <!-- Dynamic Tier & Compliance Badge -->
-                                    {% if 'PLATINUM' in (ib.compliance_status or '') %}
-                                    <span class="isc-badge" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <i class="fas fa-crown" style="color: #8b5cf6;"></i> PLATINUM
-                                    </span>
-                                    {% elif 'GOLD' in (ib.compliance_status or '') %}
-                                    <span class="isc-badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <i class="fas fa-medal" style="color: #d97706;"></i> GOLD
-                                    </span>
-                                    {% elif 'Scope Parsed' in (ib.compliance_status or '') %}
-                                    <span class="isc-badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <i class="fas fa-check-circle" style="color: #10b981;"></i> Scope Parsed
-                                    </span>
-                                    {% elif 'Registration' in (ib.compliance_status or '') %}
-                                    <span class="isc-badge" style="background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <i class="fas fa-id-card" style="color: #6366f1;"></i> Vendor Staged
-                                    </span>
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top;">
+                                    {% if doc_cnt > 0 %}
+                                    <button type="button" onclick="openInstitutionalBidHub({{ ib.id }}, 'docs')" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.74rem; font-weight: 700; border-radius: 6px; color: #0369a1; border-color: #bae6fd; background: #f0f9ff;">
+                                        {{ doc_cnt }} File{{ 's' if doc_cnt != 1 else '' }} Saved
+                                    </button>
                                     {% else %}
-                                    <span class="isc-badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <i class="fas fa-shield-alt" style="color: #64748b;"></i> {{ ib.compliance_status or 'Ready' }}
-                                    </span>
-                                    {% endif %}
-
-                                    <!-- Structured Compliance & Scope Details (No Raw JSON) -->
-                                    {% if ib.parsed_compliance %}
-                                        {% if ib.parsed_compliance.matched_playbook %}
-                                        <div style="font-size: 0.7rem; color: var(--slate-700); margin-top: 0.35rem; line-height: 1.35;">
-                                            <div style="font-weight: 800; color: #1e293b; margin-bottom: 0.15rem;">
-                                                <i class="fas fa-chess-knight" style="color: #6366f1; font-size: 0.65rem;"></i> {{ ib.parsed_compliance.matched_playbook.title }}
-                                            </div>
-                                            <div style="display: flex; gap: 0.4rem; align-items: center; margin-top: 0.2rem;">
-                                                <span style="font-weight: 800; background: #e0f2fe; color: #0369a1; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.65rem;">Score: {{ ib.parsed_compliance.composite_score }}/100</span>
-                                                <span style="color: var(--slate-500); font-size: 0.65rem;">{{ ib.parsed_compliance.matched_playbook.estimator_tier }}</span>
-                                            </div>
-                                        </div>
-                                        {% elif ib.parsed_compliance.wage_standard or ib.parsed_compliance.staffing %}
-                                        <div style="font-size: 0.7rem; color: var(--slate-700); margin-top: 0.35rem; line-height: 1.35;">
-                                            {% if ib.parsed_compliance.wage_standard %}
-                                            <div style="font-weight: 700; color: #0f172a;">
-                                                <i class="fas fa-scale-balanced" style="color: #059669; font-size: 0.65rem;"></i> {{ ib.parsed_compliance.wage_standard }}
-                                            </div>
-                                            {% endif %}
-                                            {% if ib.parsed_compliance.staffing %}
-                                            <div style="color: var(--slate-500); font-size: 0.68rem; margin-top: 0.15rem;">
-                                                Staffing: <strong>{{ ib.parsed_compliance.staffing.mandated_weekly_hours }} hrs/wk</strong> 
-                                                ({{ ib.parsed_compliance.staffing.day_porters }}P / {{ ib.parsed_compliance.staffing.night_custodians }}C)
-                                            </div>
-                                            {% endif %}
-                                            {% if ib.parsed_compliance.discrepancy_notice %}
-                                            <div style="margin-top: 0.2rem; font-size: 0.62rem; font-weight: 800; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; padding: 0.1rem 0.3rem; border-radius: 3px; display: inline-block;">
-                                                ⚠️ Estimated Footprint
-                                            </div>
-                                            {% endif %}
-                                        </div>
-                                        {% endif %}
-                                    {% elif ib.compliance_summary and not ib.compliance_summary.strip().startswith('{') %}
-                                        <div style="font-size: 0.68rem; color: var(--slate-600); margin-top: 0.35rem; line-height: 1.35; max-width: 220px;">
-                                            {{ ib.compliance_summary }}
-                                        </div>
+                                    <span style="font-size: 0.74rem; color: var(--slate-400);">No files yet</span>
                                     {% endif %}
                                 </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top;">
-                                    <span class="isc-badge" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; font-size: 0.75rem; font-weight: 800; padding: 0.25rem 0.65rem; border-radius: 9999px; display: inline-flex; align-items: center; gap: 0.35rem;">
-                                        <span style="width: 6px; height: 6px; border-radius: 50%; background: #2563eb;"></span>
-                                        {{ ib.status }}
-                                    </span>
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top;">
+                                    <div style="font-weight: 800; color: #047857; font-size: 0.92rem;">
+                                        {{ "${:,.2f}".format(ib.hwb_bid_total) if ib.hwb_bid_total else 'Not Priced' }}
+                                    </div>
+                                    {% if ib.monthly_base_rate %}
+                                    <div style="font-size: 0.74rem; font-weight: 700; color: #6d28d9; margin-top: 0.15rem;">
+                                        ${{ "{:,.2f}".format(ib.monthly_base_rate) }}/mo
+                                    </div>
+                                    {% endif %}
+                                    <div style="margin-top: 0.3rem;">
+                                        <span class="isc-badge" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 6px; display: inline-block;">
+                                            {{ ib.status }}
+                                        </span>
+                                    </div>
                                 </td>
-                                <td style="padding: 0.85rem 1rem; vertical-align: top; text-align: right;">
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top; text-align: right;">
                                     <div style="display: inline-flex; flex-direction: column; gap: 0.35rem; align-items: flex-end;">
                                         <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end;">
+                                            <button type="button" onclick="openInstitutionalBidHub({{ ib.id }}, 'review')" class="isc-btn isc-btn-primary" style="height: 32px; padding: 0 0.75rem; font-size: 0.74rem; font-weight: 700; border-radius: 6px;">
+                                                Review &amp; Docs
+                                            </button>
+                                            {% if 'in progress' in (ib.status or '')|lower or 'submitted' in (ib.status or '')|lower %}
+                                            <button type="button" onclick="openInstitutionalBidHub({{ ib.id }}, 'workspace')" class="isc-btn" style="height: 32px; padding: 0 0.75rem; font-size: 0.74rem; font-weight: 700; border-radius: 6px; background: #047857; color: #ffffff; border: 1px solid #047857;">
+                                                Bid Workspace
+                                            </button>
+                                            {% elif (ib.status or '') not in ['Closed / Expired', 'Lost', 'Archived', 'No-Bid'] %}
+                                            <button type="button" onclick="startInstitutionalBidding({{ ib.id }})" class="isc-btn" style="height: 32px; padding: 0 0.75rem; font-size: 0.74rem; font-weight: 700; border-radius: 6px; background: #047857; color: #ffffff; border: 1px solid #047857;">
+                                                Start Bidding
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                        <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end;">
+                                            <button type="button" onclick="openInstitutionalBidHub({{ ib.id }}, 'estimate')" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; font-weight: 700; border-radius: 6px; color: #047857; border-color: #a7f3d0; background: #ecfdf5;">
+                                                Estimate Bid
+                                            </button>
+                                            {% if ib.rfp_url %}
+                                            <a href="{{ ib.rfp_url }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none;">
+                                                Open Portal
+                                            </a>
+                                            {% endif %}
                                             {% if ib.bid_sheet_path %}
-                                            <a href="/api/v1/bids/download-file?path={{ ib.bid_sheet_path }}&download=1" class="isc-btn" style="height: 28px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 4px; background: #047857; color: #ffffff; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;" title="Download Official Signed Excel Bid Sheet">
-                                                <i class="fas fa-file-excel"></i> Bid Sheet (.xlsx)
+                                            <a href="/api/v1/bids/download-file?path={{ ib.bid_sheet_path }}&download=1" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #047857;">
+                                                Bid Sheet (.xlsx)
                                             </a>
                                             {% endif %}
                                             {% if ib.dossier_path %}
-                                            <a href="/api/v1/bids/download-file?path={{ ib.dossier_path }}" target="_blank" class="isc-btn" style="height: 28px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 4px; background: #0284c7; color: #ffffff; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;" title="View Pre-Bid Site Walk Report & Facility Analysis">
-                                                <i class="fas fa-clipboard-check"></i> Site Walk Report
+                                            <a href="/api/v1/bids/download-file?path={{ ib.dossier_path }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #0284c7;">
+                                                Site Walk Report
                                             </a>
                                             {% endif %}
-                                        </div>
-                                        <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end;">
                                             {% if ib.pre_bid_url %}
-                                            <a href="{{ ib.pre_bid_url }}" target="_blank" class="isc-btn" style="height: 28px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 4px; background: #4f46e5; color: #ffffff; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;" title="Join Pre-Bid Conference on Microsoft Teams">
-                                                <i class="fas fa-video"></i> Pre-Bid Teams
+                                            <a href="{{ ib.pre_bid_url }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #4f46e5;">
+                                                Pre-Bid Teams
                                             </a>
                                             {% endif %}
                                             {% if ib.public_opening_url %}
-                                            <a href="{{ ib.public_opening_url }}" target="_blank" class="isc-btn" style="height: 28px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 4px; background: #7c3aed; color: #ffffff; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;" title="Join Public Bid Opening on Microsoft Teams">
-                                                <i class="fas fa-broadcast-tower"></i> Public Opening
-                                            </a>
-                                            {% endif %}
-                                            {% if ib.rfp_url %}
-                                            <a href="{{ ib.rfp_url }}" target="_blank" class="isc-btn isc-btn-outline" style="height: 28px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;" title="Open Public Procurement Portal">
-                                                <i class="fas fa-external-link-alt"></i> Public Portal
+                                            <a href="{{ ib.public_opening_url }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #7c3aed;">
+                                                Public Opening
                                             </a>
                                             {% endif %}
                                         </div>
-                                        {% if '06507' in (ib.solicitation_number or '') %}
-                                        <a href="/api/v1/bids/download-file?path=HWB-COMPANY/HWB-QUOTES/NTTA-06507-ANCILLARY/COMPLIANCE_PACKAGE/NTTA-06507-MANDATORY-COMPLIANCE-PACKAGE-UNIFIED.pdf" target="_blank" class="isc-btn isc-btn-outline" style="height: 26px; padding: 0 0.55rem; font-size: 0.68rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem; color: #b91c1c; border-color: #fca5a5; text-decoration: none;" title="View Unified Mandatory Compliance Package (COI, GFE, CIQ, Safety Plan)">
-                                            <i class="fas fa-file-pdf" style="color: #ef4444;"></i> Mandatory Compliance Package (.pdf)
-                                        </a>
-                                        {% elif ib.local_quote_path %}
-                                        <span style="font-size: 0.68rem; color: var(--slate-400); font-family: monospace;">
-                                            <i class="fas fa-folder"></i> {{ ib.local_quote_path.split('/')[-1] }}
-                                        </span>
-                                        {% endif %}
                                     </div>
                                 </td>
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="8" style="text-align: center; padding: 3rem; color: var(--slate-400);">
-                                    <i class="fas fa-landmark" style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.4;"></i>
-                                    <div>No institutional solicitations found in current filter.</div>
+                                <td colspan="7" style="text-align: center; padding: 2.5rem; color: var(--slate-400);">
+                                    <div>No institutional opportunities found in this tab.</div>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -2427,14 +2461,260 @@
                 </div>
 
                 <!-- Footer Pagination -->
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 0 0 0; border-top: 1px solid var(--slate-200); margin-top: 1.25rem;">
-                    <div style="font-size: 0.8rem; font-weight: 700; color: var(--slate-500);">
-                        {{ inst_bids_count }} Institutional Solicitations Under Management
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 0 0 0; border-top: 1px solid var(--slate-200); margin-top: 1rem;">
+                    <div style="font-size: 0.8rem; font-weight: 600; color: var(--slate-500);">
+                        Showing {{ institutional_bids|length }} of {{ inst_bids_count }} records in current tab ({{ inst_tab_counts.all }} total)
                     </div>
                     <div style="display: flex; gap: 0.5rem;">
-                        <a href="{{ url_for('admin_operations', view='institutional_bids') }}" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.85rem; font-size: 0.75rem; border-radius: 4px;">
-                            Reset Filters
+                        <a href="{{ url_for('admin_operations', view='institutional_bids', inst_tab='live_open') }}" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.85rem; font-size: 0.75rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center;">
+                            Reset View
                         </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Safe Embedded Bid Index for Institutional Review & Estimator Modal -->
+            <script id="institutional-bids-data" type="application/json">
+            [
+            {% for ib in institutional_bids %}
+                {
+                    "id": {{ ib.id|tojson }},
+                    "solicitation_number": {{ (ib.solicitation_number or '')|tojson }},
+                    "title": {{ (ib.title or '')|tojson }},
+                    "agency_name": {{ (ib.agency_name or '')|tojson }},
+                    "portal_name": {{ (ib.portal_name or '')|tojson }},
+                    "rfp_url": {{ (ib.rfp_url or '')|tojson }},
+                    "status": {{ (ib.status or '')|tojson }},
+                    "go_no_go": {{ (ib.go_no_go or 'PENDING REVIEW')|tojson }},
+                    "fit_score": {{ (ib.fit_score or 0)|tojson }},
+                    "cleanable_sqft": {{ (ib.cleanable_sqft or 0)|float|tojson }},
+                    "facilities_count": {{ (ib.facilities_count or 1)|int|tojson }},
+                    "contract_term_months": {{ (ib.contract_term_months or 24)|int|tojson }},
+                    "hwb_bid_total": {{ (ib.hwb_bid_total or 0)|float|tojson }},
+                    "monthly_base_rate": {{ (ib.monthly_base_rate or 0)|float|tojson }},
+                    "bid_due_display": {{ (ib.bid_due_date.strftime('%m/%d/%Y %I:%M %p CT') if ib.bid_due_date else 'See RFP Documents')|tojson }},
+                    "procurement_officer": {{ (ib.procurement_officer or '')|tojson }},
+                    "officer_email": {{ (ib.officer_email or '')|tojson }},
+                    "notes": {{ (ib.notes or '')|tojson }},
+                    "ai_review": {{ (ib.parsed_ai_review or None)|tojson }}
+                }{% if not loop.last %},{% endif %}
+            {% endfor %}
+            ]
+            </script>
+
+            <!-- Modal: Unified Institutional Bid Review, Documents & Estimator Hub -->
+            <div id="modal-institutional-bid-hub" class="isc-modal-overlay" style="display:none; z-index: 1250;">
+                <div class="isc-modal" style="max-width: 960px; max-height: 92vh; overflow-y: auto; border-radius: 12px; padding: 1.5rem;">
+                    <!-- Header -->
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 1px solid var(--slate-200); padding-bottom: 1rem; margin-bottom: 1rem;">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.3rem;">
+                                <span id="inst-hub-sol-badge" style="font-size: 0.72rem; font-weight: 800; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 0.18rem 0.55rem; border-radius: 6px;">SOL-#</span>
+                                <span id="inst-hub-verdict-badge" style="font-size: 0.72rem; font-weight: 800; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 0.18rem 0.55rem; border-radius: 6px;">PENDING REVIEW</span>
+                                <span id="inst-hub-score-badge" style="font-size: 0.74rem; font-weight: 800; color: var(--slate-700);"></span>
+                            </div>
+                            <h2 id="inst-hub-title" style="font-size: 1.35rem; font-weight: 800; color: var(--slate-900); margin: 0; line-height: 1.25;">Institutional Bid Review</h2>
+                            <div id="inst-hub-meta" style="font-size: 0.8rem; color: var(--slate-600); margin-top: 0.3rem;"></div>
+                        </div>
+                        <button type="button" onclick="closeModal('modal-institutional-bid-hub')" style="background: #f8fafc; border: 1px solid var(--slate-200); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; color: var(--slate-600); flex-shrink: 0;" aria-label="Close Institutional Bid Drawer">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+
+                    <!-- Inner Tabs -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; border-bottom: 1px solid var(--slate-200); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+                        <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                            <button type="button" id="inst-hub-tab-review" onclick="switchInstHubTab('review')" class="isc-btn isc-btn-primary" style="height: 34px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Go / No-Go Review</button>
+                            <button type="button" id="inst-hub-tab-docs" onclick="switchInstHubTab('docs')" class="isc-btn isc-btn-outline" style="height: 34px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Saved Documents &amp; Addenda</button>
+                            <button type="button" id="inst-hub-tab-estimate" onclick="switchInstHubTab('estimate')" class="isc-btn isc-btn-outline" style="height: 34px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Estimate This Bid</button>
+                            <button type="button" id="inst-hub-tab-workspace" onclick="switchInstHubTab('workspace')" class="isc-btn isc-btn-outline" style="height: 34px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Bid Workspace &amp; Submit</button>
+                        </div>
+                        <div style="display: flex; gap: 0.45rem; align-items: center;">
+                            <button type="button" id="inst-hub-start-btn" onclick="startInstitutionalBidding()" class="isc-btn" style="height: 34px; padding: 0 0.95rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: #047857; color: #ffffff; border: 1px solid #047857;">Start Bidding</button>
+                            <a id="inst-hub-portal-link" href="#" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 34px; padding: 0 0.8rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px; text-decoration: none; display: none; align-items: center;">Open Official Portal</a>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="inst-hub-bid-id" value="">
+
+                    <!-- Pane 1: Page-Cited AI Go/No-Go Review -->
+                    <div id="inst-hub-pane-review">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem; flex-wrap: wrap; background: #f8fafc; border: 1px solid var(--slate-200); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1rem;">
+                            <div style="display: flex; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap;">
+                                <div>
+                                    <label for="inst-hub-status-select" style="display: block; font-size: 0.72rem; font-weight: 700; color: var(--slate-600); margin-bottom: 0.25rem;">Pipeline Stage</label>
+                                    <select id="inst-hub-status-select" class="sigma-input" style="height: 36px; min-width: 210px; font-size: 0.8rem; font-weight: 600;">
+                                        <option value="Active Solicitation">Active Solicitation</option>
+                                        <option value="In Progress — Bidding">In Progress — Bidding</option>
+                                        <option value="In Progress — Preparing Bid">In Progress — Preparing Bid</option>
+                                        <option value="In Progress — Reference Letters">In Progress — Reference Letters</option>
+                                        <option value="Bid Submitted">Bid Submitted</option>
+                                        <option value="Awarded">Awarded</option>
+                                        <option value="Incumbent Intelligence">Incumbent Watchlist</option>
+                                        <option value="No-Bid">No-Bid</option>
+                                        <option value="Closed / Expired">Closed / Expired</option>
+                                    </select>
+                                </div>
+                                <button type="button" onclick="updateInstitutionalBidStatus()" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Save Stage</button>
+                            </div>
+                            <button type="button" id="inst-hub-rerun-btn" onclick="rerunInstitutionalAiReview()" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 1rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Re-Run AI Review</button>
+                        </div>
+                        <div id="inst-hub-review-body" style="font-size: 0.84rem; color: var(--slate-800); line-height: 1.5;"></div>
+                    </div>
+
+                    <!-- Pane 2: Cloud Documents & Addenda -->
+                    <div id="inst-hub-pane-docs" style="display: none;">
+                        <div style="margin-bottom: 1.25rem;">
+                            <h3 style="font-size: 0.92rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.6rem 0;">Saved RFP &amp; Solicitation Files</h3>
+                            <div id="inst-hub-docs-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 0.92rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.6rem 0;">Addenda &amp; Due-Date Changes</h3>
+                            <div id="inst-hub-addenda-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Pane 3: 1-Click Institutional Bid Estimator -->
+                    <div id="inst-hub-pane-estimate" style="display: none;">
+                        <div class="sigma-form-container" style="padding: 1rem; background: #f8fafc; border: 1px solid var(--slate-200); border-radius: 8px;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.85rem;">
+                                <div class="sigma-field">
+                                    <label for="inst-est-sqft">Cleanable Square Feet</label>
+                                    <input id="inst-est-sqft" type="number" step="100" min="500" class="sigma-input" value="25000">
+                                </div>
+                                <div class="sigma-field">
+                                    <label for="inst-est-sites">Number of Facilities</label>
+                                    <input id="inst-est-sites" type="number" step="1" min="1" class="sigma-input" value="1">
+                                </div>
+                                <div class="sigma-field">
+                                    <label for="inst-est-term">Contract Term (Months)</label>
+                                    <input id="inst-est-term" type="number" step="1" min="1" class="sigma-input" value="24">
+                                </div>
+                                <div class="sigma-field">
+                                    <label for="inst-est-weekly-hrs">Weekly Labor Hours</label>
+                                    <input id="inst-est-weekly-hrs" type="number" step="1" min="5" class="sigma-input" value="40">
+                                </div>
+                                <div class="sigma-field">
+                                    <label for="inst-est-wage">Base Hourly Wage ($)</label>
+                                    <input id="inst-est-wage" type="number" step="0.25" min="10" class="sigma-input" value="16.50">
+                                </div>
+                                <div class="sigma-field">
+                                    <label for="inst-est-margin">Target Profit Margin (%)</label>
+                                    <input id="inst-est-margin" type="number" step="1" min="10" max="45" class="sigma-input" value="18">
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem;">
+                                <div id="inst-est-wage-hint" style="font-size: 0.76rem; color: var(--slate-600); font-weight: 600;"></div>
+                                <button type="button" onclick="runInstitutionalBidEstimate()" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 1.2rem; font-size: 0.8rem; font-weight: 700; border-radius: 6px;">Calculate Bid Price</button>
+                            </div>
+                        </div>
+
+                        <div id="inst-est-output" style="display: none; margin-top: 1rem; padding: 1rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.85rem;">
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 700; color: #065f46; text-transform: uppercase;">Recommended Monthly</div>
+                                    <div id="inst-est-out-monthly" style="font-size: 1.25rem; font-weight: 800; color: #047857;">$0.00</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 700; color: #065f46; text-transform: uppercase;">Annual Contract Value</div>
+                                    <div id="inst-est-out-annual" style="font-size: 1.25rem; font-weight: 800; color: #047857;">$0.00</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 700; color: #065f46; text-transform: uppercase;">Full Term Bid Total</div>
+                                    <div id="inst-est-out-total" style="font-size: 1.25rem; font-weight: 800; color: #065f46;">$0.00</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 700; color: #065f46; text-transform: uppercase;">Walkaway Floor (Monthly)</div>
+                                    <div id="inst-est-out-floor" style="font-size: 1.05rem; font-weight: 700; color: #92400e;">$0.00</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 1rem;">
+                                <button type="button" onclick="saveInstitutionalBidEstimate()" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 1.25rem; font-size: 0.8rem; font-weight: 700; border-radius: 6px; background: #047857; border-color: #047857;">Save Estimate to Bid</button>
+                            </div>
+                        </div>
+                        <div id="inst-est-feedback" style="margin-top: 0.65rem; font-size: 0.8rem; font-weight: 700;"></div>
+                    </div>
+
+                    <!-- Pane 4: Bid Workspace & Submission Package (Phase 4) -->
+                    <div id="inst-hub-pane-workspace" style="display: none;">
+                        <div id="inst-ws-status-banner" style="padding: 0.85rem 1rem; background: #f8fafc; border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <div id="inst-ws-calendar-summary" style="font-size: 0.8rem; color: var(--slate-700); font-weight: 600;">
+                                Click Start Bidding to lock Outlook calendar holds and initialize your required forms checklist.
+                            </div>
+                            <button type="button" onclick="startInstitutionalBidding()" class="isc-btn" style="height: 34px; padding: 0 0.9rem; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #047857; color: #ffffff; border: 1px solid #047857;">
+                                Sync Calendar &amp; Refresh Checklist
+                            </button>
+                        </div>
+
+                        <!-- Step A: Interactive Required Forms Checklist -->
+                        <div style="padding: 1rem; background: #ffffff; border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 1rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.65rem;">
+                                <h3 style="font-size: 0.9rem; font-weight: 800; color: var(--slate-900); margin: 0;">1. Required Forms &amp; Compliance Checklist</h3>
+                                <span id="inst-ws-checklist-progress" style="font-size: 0.75rem; font-weight: 700; color: #1e40af;">0 / 0 Ready</span>
+                            </div>
+                            <div id="inst-ws-checklist-items" style="display: flex; flex-direction: column; gap: 0.4rem;"></div>
+                            <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-end;">
+                                <div style="flex: 1;">
+                                    <label for="inst-ws-custom-item" style="display: block; font-size: 0.72rem; font-weight: 700; color: var(--slate-600); margin-bottom: 0.2rem;">Add Custom Requirement</label>
+                                    <input id="inst-ws-custom-item" type="text" class="sigma-input" placeholder="e.g., Signed Form CIQ or HUB Plan" style="height: 36px; font-size: 0.8rem;">
+                                </div>
+                                <button type="button" onclick="addCustomInstChecklistItem()" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 0.9rem; font-size: 0.76rem; font-weight: 700; border-radius: 6px;">Add Item</button>
+                            </div>
+                        </div>
+
+                        <!-- Step B: Buyer Clarification Questions (RFIs) -->
+                        <div style="padding: 1rem; background: #ffffff; border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 1rem;">
+                            <h3 style="font-size: 0.9rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.5rem 0;">2. Buyer Questions (RFIs) &amp; Outbox Approval</h3>
+                            <div id="inst-ws-rfi-suggestions" style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.75rem;"></div>
+                            <div style="display: grid; grid-template-columns: 1fr; gap: 0.6rem;">
+                                <div>
+                                    <label for="inst-ws-rfi-subject" style="display: block; font-size: 0.72rem; font-weight: 700; color: var(--slate-600); margin-bottom: 0.2rem;">Question Topic</label>
+                                    <input id="inst-ws-rfi-subject" type="text" class="sigma-input" placeholder="e.g., Cleanable Square Footage & Consumables" style="height: 36px; font-size: 0.8rem;">
+                                </div>
+                                <div>
+                                    <label for="inst-ws-rfi-question" style="display: block; font-size: 0.72rem; font-weight: 700; color: var(--slate-600); margin-bottom: 0.2rem;">Formal Buyer Question</label>
+                                    <textarea id="inst-ws-rfi-question" rows="2" class="sigma-input" placeholder="Enter your question for the procurement officer..." style="font-size: 0.8rem; padding: 0.5rem;"></textarea>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.65rem;">
+                                <div id="inst-ws-rfi-feedback" style="font-size: 0.76rem; font-weight: 700; color: #047857;"></div>
+                                <button type="button" onclick="submitInstRfi()" class="isc-btn isc-btn-primary" style="height: 34px; padding: 0 0.95rem; font-size: 0.76rem; font-weight: 700; border-radius: 6px;">Log Question &amp; Stage Email in Outbox</button>
+                            </div>
+                            <div id="inst-ws-rfi-list" style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem;"></div>
+                        </div>
+
+                        <!-- Step C: 1-Click Branded Proposal (.docx) & Pricing Workbook (.xlsx) -->
+                        <div style="padding: 1rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; margin-bottom: 1rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                                <div>
+                                    <h3 style="font-size: 0.9rem; font-weight: 800; color: #1e3a8a; margin: 0;">3. Generate Proposal Draft (.docx) &amp; Pricing Workbook (.xlsx)</h3>
+                                    <div style="font-size: 0.76rem; color: #1e40af; margin-top: 0.2rem;">Builds branded HWB submission files tailored to this RFP and saves them straight into Saved Documents.</div>
+                                </div>
+                                <button type="button" id="inst-ws-gen-pkg-btn" onclick="generateInstBidPackage()" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 1.05rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">Generate Bid Package</button>
+                            </div>
+                            <div id="inst-ws-pkg-links" style="margin-top: 0.75rem; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;"></div>
+                        </div>
+
+                        <!-- Step D: Pre-Submit Safety Check, Final Submission & Open Records Debrief -->
+                        <div style="padding: 1rem; background: #ffffff; border: 1px solid var(--slate-200); border-radius: 8px;">
+                            <h3 style="font-size: 0.9rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.5rem 0;">4. Final Pre-Submit Check &amp; Portal Confirmation</h3>
+                            <div id="inst-ws-presubmit-box" style="margin-bottom: 0.85rem; font-size: 0.8rem;"></div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-bottom: 0.85rem;">
+                                <div>
+                                    <label for="inst-ws-confirm-ref" style="display: block; font-size: 0.72rem; font-weight: 700; color: var(--slate-600); margin-bottom: 0.2rem;">Portal Confirmation / Receipt #</label>
+                                    <input id="inst-ws-confirm-ref" type="text" class="sigma-input" placeholder="e.g., ESBD-CONF-2026-8841" style="height: 36px; font-size: 0.8rem;">
+                                </div>
+                                <div>
+                                    <label for="inst-ws-receipt-file" style="display: block; font-size: 0.72rem; font-weight: 700; color: var(--slate-600); margin-bottom: 0.2rem;">Upload Submission Receipt (Optional PDF/PNG)</label>
+                                    <input id="inst-ws-receipt-file" type="file" class="sigma-input" style="height: 36px; font-size: 0.76rem; padding-top: 0.35rem;">
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                                <button type="button" onclick="stageInstOpenRecordsDebrief()" class="isc-btn isc-btn-outline" style="height: 34px; padding: 0 0.85rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px; color: #475569;">Stage Open Records Debrief</button>
+                                <button type="button" id="inst-ws-submit-btn" onclick="submitFinalInstitutionalBid()" class="isc-btn" style="height: 36px; padding: 0 1.2rem; font-size: 0.8rem; font-weight: 700; border-radius: 6px; background: #047857; color: #ffffff; border: 1px solid #047857;">Mark Bid Submitted</button>
+                            </div>
+                            <div id="inst-ws-submit-feedback" style="margin-top: 0.6rem; font-size: 0.78rem; font-weight: 700;"></div>
+                        </div>
                     </div>
                 </div>
             </div>

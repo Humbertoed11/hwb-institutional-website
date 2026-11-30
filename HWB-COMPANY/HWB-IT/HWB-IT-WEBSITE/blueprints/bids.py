@@ -667,7 +667,10 @@ def api_bid_documents(bid_id):
                 return jsonify({'status': 'success', 'document_id': new_id, 'message': 'Document attached to bid room.'}), 201
             else:
                 cur.execute('''
-                    SELECT id, document_name, document_type, file_path, file_size, notes, created_at
+                    SELECT id, document_name, document_type, file_path, file_size,
+                           notes, created_at, file_hash,
+                           (file_bytes IS NOT NULL) AS has_cloud_bytes,
+                           COALESCE(page_count, 0) AS page_count
                     FROM "BidDocuments"
                     WHERE construction_bid_id = %s OR institutional_bid_id = %s
                     ORDER BY created_at DESC;
@@ -676,7 +679,11 @@ def api_bid_documents(bid_id):
                     {
                         'id': r[0], 'document_name': r[1], 'document_type': r[2],
                         'file_path': r[3], 'file_size': r[4], 'notes': r[5],
-                        'created_at': r[6].isoformat() if r[6] else None
+                        'created_at': r[6].isoformat() if r[6] else None,
+                        'file_hash': r[7],
+                        'has_cloud_bytes': bool(r[8]),
+                        'page_count': int(r[9] or 0),
+                        'download_url': f'/api/v1/bids/documents/{r[0]}/download',
                     }
                     for r in cur.fetchall()
                 ]
@@ -840,6 +847,513 @@ def api_bid_rfis(bid_id):
         return jsonify({'status': 'error', 'message': str(e)}), 500
     finally:
         if 'conn' in locals() and conn: conn.close()
+
+
+@bids_bp.route('/api/v1/bids/documents/<int:doc_id>/download', methods=['GET'])
+@login_required
+def api_bid_document_cloud_download(doc_id):
+    """Azure-safe download streaming directly from PostgreSQL BidDocuments BYTEA."""
+    if not _has_bids_perm('view'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                '''
+                SELECT document_name, mime_type, file_bytes, file_path
+                FROM "BidDocuments"
+                WHERE id = %s;
+                ''',
+                (doc_id,),
+            )
+            row = cur.fetchone()
+        if not row:
+            abort(404, "Bid document not found")
+        doc_name, mime_type, file_bytes, file_path = row
+        if file_bytes is not None:
+            from flask import send_file
+            import io as _io
+
+            return send_file(
+                _io.BytesIO(bytes(file_bytes)),
+                mimetype=mime_type or 'application/octet-stream',
+                as_attachment=('download' in request.args),
+                download_name=doc_name,
+            )
+        # Fallback to legacy disk path if file_bytes not populated
+        if file_path and os.path.exists(file_path) and not os.path.isdir(file_path):
+            return send_from_directory(
+                os.path.dirname(file_path),
+                os.path.basename(file_path),
+                as_attachment=('download' in request.args),
+            )
+        abort(404, "Document bytes unavailable")
+    finally:
+        if 'conn' in locals() and conn:
+            conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/review', methods=['GET', 'POST'])
+@login_required
+def api_inst_bid_review(bid_id):
+    """Fetch or regenerate the page-cited AI Go/No-Go scorecard for an InstitutionalBid."""
+    perm_needed = 'edit' if request.method == 'POST' else 'view'
+    if not _has_bids_perm(perm_needed):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        if request.method == 'POST':
+            from core.services.institutional_bid_intelligence import (
+                review_institutional_bid,
+            )
+
+            review = review_institutional_bid(conn, bid_id)
+            return jsonify({
+                'status': 'success',
+                'bid_id': bid_id,
+                'verdict': review.get('verdict'),
+                'fit_score': review.get('fit_score'),
+                'review': review,
+            })
+        with conn.cursor() as cur:
+            cur.execute(
+                '''
+                SELECT go_no_go, fit_score, ai_review_json, review_updated_at,
+                       source_attachment_count
+                FROM "InstitutionalBids"
+                WHERE id = %s;
+                ''',
+                (bid_id,),
+            )
+            row = cur.fetchone()
+        if not row:
+            return jsonify({'status': 'error', 'message': 'Bid not found.'}), 404
+        return jsonify({
+            'status': 'success',
+            'bid_id': bid_id,
+            'verdict': row[0],
+            'fit_score': int(row[1] or 0),
+            'review': row[2],
+            'review_updated_at': row[3].isoformat() if row[3] else None,
+            'source_attachment_count': int(row[4] or 0),
+        })
+    except Exception as exc:
+        if 'conn' in locals() and conn:
+            conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        if 'conn' in locals() and conn:
+            conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/update', methods=['POST'])
+@login_required
+def api_inst_bid_update(bid_id):
+    """Updates status, square footage, pricing, and estimator notes on an InstitutionalBid."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    payload = request.get_json() or {}
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        set_clauses = ['updated_at = NOW()']
+        params = []
+
+        if 'status' in payload and str(payload.get('status') or '').strip():
+            set_clauses.append('status = %s')
+            params.append(str(payload['status']).strip()[:100])
+        if 'cleanable_sqft' in payload and payload.get('cleanable_sqft') not in (None, ''):
+            set_clauses.append('cleanable_sqft = %s')
+            params.append(float(payload['cleanable_sqft']))
+        if 'facilities_count' in payload and payload.get('facilities_count') not in (None, ''):
+            set_clauses.append('facilities_count = %s')
+            params.append(max(1, int(payload['facilities_count'])))
+        if 'contract_term_months' in payload and payload.get('contract_term_months') not in (None, ''):
+            set_clauses.append('contract_term_months = %s')
+            params.append(max(1, int(payload['contract_term_months'])))
+        if 'hwb_bid_total' in payload and payload.get('hwb_bid_total') not in (None, ''):
+            set_clauses.append('hwb_bid_total = %s')
+            params.append(float(payload['hwb_bid_total']))
+        if 'monthly_base_rate' in payload and payload.get('monthly_base_rate') not in (None, ''):
+            set_clauses.append('monthly_base_rate = %s')
+            params.append(float(payload['monthly_base_rate']))
+        if 'annual_base_rate' in payload and payload.get('annual_base_rate') not in (None, ''):
+            set_clauses.append('annual_base_rate = %s')
+            params.append(float(payload['annual_base_rate']))
+        if 'notes' in payload and payload.get('notes') is not None:
+            set_clauses.append('notes = %s')
+            params.append(str(payload['notes']).strip())
+
+        params.append(bid_id)
+        with conn.cursor() as cur:
+            cur.execute(
+                f'''
+                UPDATE "InstitutionalBids"
+                SET {", ".join(set_clauses)}
+                WHERE id = %s
+                RETURNING id, status, hwb_bid_total, monthly_base_rate, cleanable_sqft;
+                ''',
+                tuple(params),
+            )
+            updated = cur.fetchone()
+            if not updated:
+                conn.rollback()
+                return jsonify({'status': 'error', 'message': 'Bid not found.'}), 404
+
+            summary_bits = []
+            if 'status' in payload:
+                summary_bits.append(f"Status -> {updated[1]}")
+            if 'hwb_bid_total' in payload and updated[2] is not None:
+                summary_bits.append(f"Bid Total -> ${float(updated[2]):,.2f}")
+            if 'monthly_base_rate' in payload and updated[3] is not None:
+                summary_bits.append(f"Monthly -> ${float(updated[3]):,.2f}/mo")
+            cur.execute(
+                '''
+                INSERT INTO "GlobalActivities" (
+                    parent_id, parent_type, activity_type, description
+                ) VALUES (%s, 'InstitutionalBid', 'Institutional Bid Updated', %s);
+                ''',
+                (bid_id, "; ".join(summary_bits) or "Institutional bid fields updated"),
+            )
+        conn.commit()
+
+        log_security_event(
+            event_category='FINANCIAL_INTEGRITY',
+            event_action='INSTITUTIONAL_BID_UPDATED',
+            severity='INFO',
+            details={
+                'bid_id': bid_id,
+                'status': updated[1],
+                'hwb_bid_total': float(updated[2]) if updated[2] is not None else None,
+            },
+        )
+        return jsonify({
+            'status': 'success',
+            'bid_id': updated[0],
+            'bid_status': updated[1],
+            'hwb_bid_total': float(updated[2]) if updated[2] is not None else 0.0,
+            'monthly_base_rate': float(updated[3]) if updated[3] is not None else 0.0,
+            'cleanable_sqft': float(updated[4]) if updated[4] is not None else 0.0,
+            'message': f'Institutional Bid #{bid_id} saved.',
+        })
+    except Exception as exc:
+        if 'conn' in locals() and conn:
+            conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        if 'conn' in locals() and conn:
+            conn.close()
+
+
+@bids_bp.route('/api/v1/bids/addenda/<int:addendum_id>/acknowledge', methods=['POST'])
+@login_required
+def api_bid_addendum_acknowledge(addendum_id):
+    """Marks a BidAddenda notice as reviewed and acknowledged by the current user."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        actor = (
+            getattr(current_user, 'full_name', None)
+            or getattr(current_user, 'username', None)
+            or 'Admin'
+        )
+        with conn.cursor() as cur:
+            cur.execute(
+                '''
+                UPDATE "BidAddenda"
+                SET is_acknowledged = TRUE,
+                    acknowledged_by = %s,
+                    acknowledged_at = NOW(),
+                    updated_at = NOW()
+                WHERE id = %s
+                RETURNING id, addendum_number, institutional_bid_id;
+                ''',
+                (actor[:100], addendum_id),
+            )
+            row = cur.fetchone()
+            if not row:
+                conn.rollback()
+                return jsonify({'status': 'error', 'message': 'Addendum not found.'}), 404
+            if row[2]:
+                cur.execute(
+                    '''
+                    INSERT INTO "GlobalActivities" (
+                        parent_id, parent_type, activity_type, description
+                    ) VALUES (%s, 'InstitutionalBid', 'Addendum Acknowledged', %s);
+                    ''',
+                    (row[2], f"Addendum {row[1]} acknowledged by {actor}"),
+                )
+        conn.commit()
+        return jsonify({
+            'status': 'success',
+            'addendum_id': row[0],
+            'addendum_number': row[1],
+            'acknowledged_by': actor,
+        })
+    except Exception as exc:
+        if 'conn' in locals() and conn:
+            conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        if 'conn' in locals() and conn:
+            conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/sync-portals', methods=['POST'])
+@login_required
+def api_inst_bids_sync_portals():
+    """Triggers a live refresh of Texas ESBD, SAM.gov, and Outlook portal scanners."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    import subprocess
+    import sys as _sys
+
+    app_dir = current_app.root_path
+    testing_mode = os.environ.get('SIGMA_TESTING_MODE') == '1'
+    if testing_mode:
+        db_url = current_app.config['DATABASE_URL']
+        conn = get_db(db_url)
+        try:
+            from core.services.institutional_bid_intelligence import (
+                archive_expired_institutional_bids,
+            )
+            archived = archive_expired_institutional_bids(conn)
+            return jsonify({
+                'status': 'success',
+                'archived_expired': archived,
+                'message': 'Portal sync dry check completed.',
+            })
+        finally:
+            conn.close()
+
+    results = {}
+    commands = [
+        ('texas_esbd', [_sys.executable, 'scripts/texas_esbd_sync.py', '--no-telegram']),
+        ('sam_gov', [_sys.executable, 'scripts/sam_gov_sync.py', '--days', '60', '--no-telegram']),
+        ('outlook_portals', [_sys.executable, 'scripts/outlook_portal_bid_monitor.py', '--days', '14', '--no-telegram']),
+    ]
+    for label, cmd in commands:
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=app_dir,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            tail = (proc.stdout or proc.stderr or '').strip().splitlines()[-1:] or ['ok']
+            results[label] = {
+                'ok': proc.returncode == 0,
+                'summary': tail[0][:180],
+            }
+        except Exception as exc:
+            results[label] = {'ok': False, 'summary': str(exc)[:180]}
+
+    return jsonify({
+        'status': 'success',
+        'results': results,
+        'message': 'Live portal refresh completed.',
+    })
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/start-bidding', methods=['POST'])
+@login_required
+def api_inst_bid_start_bidding(bid_id):
+    """Activates Start Bidding: moves to In Progress, creates checklist & Outlook holds."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    payload = request.get_json(silent=True) or {}
+    push_calendar = bool(payload.get('push_calendar', True))
+    actor = getattr(current_user, 'full_name', None) or getattr(current_user, 'username', 'Executive')
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import start_bidding_workflow
+        res = start_bidding_workflow(conn, bid_id, actor=actor, push_calendar=push_calendar)
+        return jsonify({'status': 'success', **res})
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 404
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/checklist', methods=['POST'])
+@login_required
+def api_inst_bid_checklist(bid_id):
+    """Saves updated mandatory forms checklist state for an InstitutionalBid."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    payload = request.get_json(silent=True) or {}
+    items = payload.get('checklist')
+    if not isinstance(items, list):
+        return jsonify({'status': 'error', 'message': 'checklist list is required.'}), 400
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import update_bidding_checklist
+        res = update_bidding_checklist(conn, bid_id, items)
+        return jsonify({'status': 'success', **res})
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 404
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/rfi-stage', methods=['POST'])
+@login_required
+def api_inst_bid_rfi_stage(bid_id):
+    """Logs a buyer clarification question in BidRFIs and stages approval email in PendingOutbox."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    payload = request.get_json(silent=True) or {}
+    subject = str(payload.get('subject') or '').strip()
+    question = str(payload.get('question') or '').strip()
+    stage_outbox = bool(payload.get('stage_outbox', True))
+    actor = getattr(current_user, 'full_name', None) or getattr(current_user, 'username', 'Executive')
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import stage_institutional_rfi
+        res = stage_institutional_rfi(
+            conn,
+            bid_id,
+            subject=subject,
+            question=question,
+            stage_outbox=stage_outbox,
+            actor=actor,
+        )
+        return jsonify({'status': 'success', **res}), 201
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 400
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/generate-package', methods=['POST'])
+@login_required
+def api_inst_bid_generate_package(bid_id):
+    """Generates branded Proposal (.docx) & Pricing Workbook (.xlsx) into cloud BidDocuments."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    actor = getattr(current_user, 'full_name', None) or getattr(current_user, 'username', 'Executive')
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import generate_bid_submission_package
+        res = generate_bid_submission_package(conn, bid_id, actor=actor)
+        return jsonify({'status': 'success', **res})
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 404
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/pre-submit-check', methods=['GET'])
+@login_required
+def api_inst_bid_pre_submit_check(bid_id):
+    """Evaluates Pre-Submit Safety Gate (addenda acknowledged, checklist progress, price set)."""
+    if not _has_bids_perm('view'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import evaluate_pre_submit_gate
+        gate = evaluate_pre_submit_gate(conn, bid_id)
+        return jsonify({'status': 'success', 'gate': gate})
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 404
+    except Exception as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/submit', methods=['POST'])
+@login_required
+def api_inst_bid_submit(bid_id):
+    """Enforces Pre-Submit Gate, vaults optional receipt file, and marks bid as Bid Submitted."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    actor = getattr(current_user, 'full_name', None) or getattr(current_user, 'username', 'Executive')
+    confirmation_ref = ''
+    receipt_filename = ''
+    receipt_bytes = None
+    if request.content_type and 'multipart/form-data' in request.content_type:
+        confirmation_ref = (request.form.get('confirmation_ref') or '').strip()
+        up = request.files.get('receipt_file')
+        if up and up.filename:
+            receipt_filename = up.filename
+            receipt_bytes = up.read()
+    else:
+        payload = request.get_json(silent=True) or {}
+        confirmation_ref = str(payload.get('confirmation_ref') or '').strip()
+
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import mark_bid_submitted
+        res = mark_bid_submitted(
+            conn,
+            bid_id,
+            confirmation_ref=confirmation_ref,
+            receipt_filename=receipt_filename,
+            receipt_bytes=receipt_bytes,
+            actor=actor,
+        )
+        if res.get('status') == 'blocked':
+            return jsonify(res), 400
+        log_security_event(
+            event_category='FINANCIAL_INTEGRITY',
+            event_action='INSTITUTIONAL_BID_SUBMITTED',
+            severity='INFO',
+            details={'bid_id': bid_id, 'confirmation_ref': confirmation_ref},
+        )
+        return jsonify(res)
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 404
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
+
+
+@bids_bp.route('/api/v1/institutional-bids/<int:bid_id>/debrief-request', methods=['POST'])
+@login_required
+def api_inst_bid_debrief_request(bid_id):
+    """Stages a Texas Public Information Act debrief request in PendingOutbox for CEO approval."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
+    actor = getattr(current_user, 'full_name', None) or getattr(current_user, 'username', 'Executive')
+    db_url = current_app.config['DATABASE_URL']
+    conn = get_db(db_url)
+    try:
+        from core.services.institutional_bid_execution import stage_open_records_debrief
+        res = stage_open_records_debrief(conn, bid_id, actor=actor)
+        return jsonify(res), 201
+    except ValueError as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 404
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+    finally:
+        conn.close()
 
 
 @bids_bp.route('/api/v1/bids/download-file', methods=['GET'])

@@ -342,6 +342,9 @@ def _compute_audit_all_credentials(env_path: Optional[str] = None) -> Dict[str, 
         "notes": f"HWB Cleaning Services LLC active federal registration ({sam_reg_days}d remaining)"
     })
 
+    # Standard Institutional Bid Compliance Packet (Zero New Tables)
+    bid_compliance_packet = get_bid_compliance_packet_status(today=today)
+
     # Summary Computations
     total_count = len(credentials)
     action_required_count = sum(1 for c in credentials if c["action_required"])
@@ -377,7 +380,162 @@ def _compute_audit_all_credentials(env_path: Optional[str] = None) -> Dict[str, 
         "credentials_healthy_count": healthy_count,
         "credentials_action_required": action_required_count,
         "credentials": credentials,
+        "bid_compliance_packet": bid_compliance_packet,
         "google_cloud_seo_connector": google_cloud_seo_connector,
+    }
+
+
+def _parse_optional_iso_date(raw_val: Optional[str]) -> Optional[datetime.date]:
+    """Parses YYYY-MM-DD or MM/DD/YYYY dates cleanly without throwing."""
+    if not raw_val:
+        return None
+    val = raw_val.strip()
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.datetime.strptime(val, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def get_bid_compliance_packet_status(
+    today: Optional[datetime.date] = None,
+) -> Dict[str, Any]:
+    """
+    Audits HWB's reusable Standard Bid Compliance Packet with zero network
+    probes and zero extra database tables:
+      1. SAM.gov Entity Registration (UEI WLKCCBGQ9389 / CAGE 880P5)
+      2. SAM.gov Public API Key (90-day rotation)
+      3. IRS Form W-9 (annual current-year refresh)
+      4. Certificate of Insurance (COI — $2M GL / Auto / Umbrella)
+      5. 2026 Capability Statement & 3 Signed Customer Reference Letters
+    """
+    ref_today = today or datetime.date.today()
+    items: List[Dict[str, Any]] = []
+
+    def _status_from_days(days_left: int) -> tuple:
+        if days_left < 7:
+            return ("CRITICAL", "Action Required", True)
+        if days_left < 30:
+            return ("WARNING", "Renew Soon", True)
+        return ("READY", "Ready", False)
+
+    # 1. SAM.gov Entity Registration
+    sam_reg_exp = datetime.date(2027, 11, 11)
+    sam_reg_days = (sam_reg_exp - ref_today).days
+    st, label, req = _status_from_days(sam_reg_days)
+    items.append({
+        "key": "sam_registration",
+        "name": "SAM.gov Active Registration",
+        "detail": "UEI WLKCCBGQ9389 / CAGE 880P5",
+        "expiry_date": "11/11/2027",
+        "days_remaining": sam_reg_days,
+        "status": st,
+        "badge_label": label,
+        "action_required": req,
+    })
+
+    # 2. SAM.gov Public API Key
+    sam_key_exp = datetime.date(2027, 2, 18)
+    sam_key_days = (sam_key_exp - ref_today).days
+    st, label, req = _status_from_days(sam_key_days)
+    items.append({
+        "key": "sam_api_key",
+        "name": "SAM.gov Live Bid API Key",
+        "detail": "90-day renewal cycle",
+        "expiry_date": "02/18/2027",
+        "days_remaining": sam_key_days,
+        "status": st,
+        "badge_label": label,
+        "action_required": req,
+    })
+
+    # 3. Signed IRS Form W-9 (Current Year Check)
+    w9_date = _parse_optional_iso_date(os.environ.get("HWB_W9_SIGNED_DATE"))
+    if w9_date:
+        w9_exp = datetime.date(w9_date.year + 1, 1, 15)
+        w9_days = (w9_exp - ref_today).days
+        st, label, req = _status_from_days(w9_days)
+        w9_exp_str = w9_exp.strftime("%m/%d/%Y")
+        w9_detail = f"Signed {w9_date.strftime('%m/%d/%Y')} (annual refresh)"
+    else:
+        w9_exp_str = f"01/15/{ref_today.year + 1}"
+        w9_days = (datetime.date(ref_today.year + 1, 1, 15) - ref_today).days
+        st, label, req = ("READY", "On File", False)
+        w9_detail = "Standard current-year Form W-9 (confirm signed date before upload)"
+    items.append({
+        "key": "form_w9",
+        "name": "IRS Form W-9",
+        "detail": w9_detail,
+        "expiry_date": w9_exp_str,
+        "days_remaining": w9_days,
+        "status": st,
+        "badge_label": label,
+        "action_required": req,
+    })
+
+    # 4. Certificate of Insurance (COI)
+    coi_exp = _parse_optional_iso_date(os.environ.get("HWB_COI_EXPIRY_DATE"))
+    if coi_exp:
+        coi_days = (coi_exp - ref_today).days
+        st, label, req = _status_from_days(coi_days)
+        items.append({
+            "key": "coi",
+            "name": "Certificate of Insurance (COI)",
+            "detail": "$2M General Liability / Auto / Umbrella",
+            "expiry_date": coi_exp.strftime("%m/%d/%Y"),
+            "days_remaining": coi_days,
+            "status": st,
+            "badge_label": label,
+            "action_required": req,
+        })
+    else:
+        items.append({
+            "key": "coi",
+            "name": "Certificate of Insurance (COI)",
+            "detail": "Confirm current policy renewal date in HWB_COI_EXPIRY_DATE",
+            "expiry_date": "Verify Renewal",
+            "days_remaining": None,
+            "status": "WARNING",
+            "badge_label": "Verify Date",
+            "action_required": True,
+        })
+
+    # 5. Capability Statement & 3 Signed Customer Reference Letters
+    ref_exp = _parse_optional_iso_date(os.environ.get("HWB_REFERENCES_DATED"))
+    if ref_exp:
+        ref_due = datetime.date(ref_exp.year + 1, ref_exp.month, min(ref_exp.day, 28))
+        ref_days = (ref_due - ref_today).days
+        st, label, req = _status_from_days(ref_days)
+        items.append({
+            "key": "references_and_cap_stmt",
+            "name": "Capability Statement & 3 References",
+            "detail": f"Dated {ref_exp.strftime('%m/%d/%Y')} (valid 12 months)",
+            "expiry_date": ref_due.strftime("%m/%d/%Y"),
+            "days_remaining": ref_days,
+            "status": st,
+            "badge_label": label,
+            "action_required": req,
+        })
+    else:
+        items.append({
+            "key": "references_and_cap_stmt",
+            "name": "Capability Statement & 3 References",
+            "detail": "3 signed client reference letters needed (TIPS 261101 due 12/11/2026)",
+            "expiry_date": "12/11/2026",
+            "days_remaining": (datetime.date(2026, 12, 11) - ref_today).days,
+            "status": "WARNING",
+            "badge_label": "Gathering (3)",
+            "action_required": True,
+        })
+
+    ready_count = sum(1 for item in items if not item["action_required"])
+    action_count = len(items) - ready_count
+    return {
+        "items": items,
+        "total_count": len(items),
+        "ready_count": ready_count,
+        "action_needed_count": action_count,
     }
 
 

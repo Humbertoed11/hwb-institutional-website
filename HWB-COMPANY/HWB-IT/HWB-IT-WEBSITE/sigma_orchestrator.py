@@ -135,6 +135,24 @@ class SigmaOrchestrator:
         except Exception as e:
             print(f"[ORCHESTRATOR] SAM.gov sync failed: {e}")
 
+        # Trigger Texas ESBD (TxSmartBuy) Live Open State Solicitations Sync
+        try:
+            import subprocess
+            import sys
+            print("[ORCHESTRATOR] Triggering Texas ESBD Live Open Solicitations Sync...")
+            subprocess.run([sys.executable, "scripts/texas_esbd_sync.py"], check=False)
+        except Exception as e:
+            print(f"[ORCHESTRATOR] Texas ESBD sync failed: {e}")
+
+        # Trigger Microsoft 365 Outlook Portal Bid & Addendum Monitor (IonWave/TIPS/BuyBoard/Bonfire/NTTA)
+        try:
+            import subprocess
+            import sys
+            print("[ORCHESTRATOR] Triggering Outlook Portal Bid & Addendum Monitor...")
+            subprocess.run([sys.executable, "scripts/outlook_portal_bid_monitor.py", "--days", "14"], check=False)
+        except Exception as e:
+            print(f"[ORCHESTRATOR] Outlook portal bid monitor failed: {e}")
+
         # Trigger Autonomous Solicitation Scope Parser & Proposal Engine (ARCH-006)
         try:
             import subprocess

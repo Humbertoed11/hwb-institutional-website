@@ -161,6 +161,13 @@ def sync_cooperative_solicitations(db_url: str) -> Dict[str, int]:
             row = cur.fetchone()
 
             compliance_json = json.dumps(opp["compliance_summary"])
+            effective_status = opp["status"]
+            if (
+                opp.get("bid_due_date")
+                and opp["bid_due_date"] < datetime.now(CENTRAL_TZ)
+                and "incumbent" not in effective_status.lower()
+            ):
+                effective_status = "Closed / Expired"
 
             if row:
                 cur.execute('''
@@ -175,7 +182,11 @@ def sync_cooperative_solicitations(db_url: str) -> Dict[str, int]:
                         published_budget = %s,
                         hwb_bid_total = %s,
                         cleanable_sqft = %s,
-                        status = %s,
+                        status = CASE
+                            WHEN status IN ('Closed / Expired', 'Submitted', 'Awarded', 'No-Bid')
+                            THEN status
+                            ELSE %s
+                        END,
                         procurement_officer = %s,
                         officer_email = %s,
                         officer_phone = %s,
@@ -189,7 +200,7 @@ def sync_cooperative_solicitations(db_url: str) -> Dict[str, int]:
                     opp["title"], opp["agency_name"], opp["sector"], opp["portal_name"],
                     opp["bid_due_date"], opp["pre_bid_datetime"], opp["public_opening_datetime"],
                     opp["estimated_value"], opp["estimated_value"], opp["cleanable_sqft"],
-                    opp["status"], opp["procurement_officer"], opp["officer_email"],
+                    effective_status, opp["procurement_officer"], opp["officer_email"],
                     opp["officer_phone"], opp["rfp_url"], opp["notes"],
                     compliance_json, row[0]
                 ))
@@ -215,7 +226,7 @@ def sync_cooperative_solicitations(db_url: str) -> Dict[str, int]:
                     solicitation_num, opp["title"], opp["agency_name"], opp["sector"], opp["portal_name"],
                     opp["bid_due_date"], opp["pre_bid_datetime"], opp["public_opening_datetime"],
                     opp["estimated_value"], opp["estimated_value"], opp["cleanable_sqft"],
-                    opp["status"], opp["procurement_officer"], opp["officer_email"], opp["officer_phone"],
+                    effective_status, opp["procurement_officer"], opp["officer_email"], opp["officer_phone"],
                     opp["rfp_url"], opp["notes"], compliance_json
                 ))
                 stats["inserted"] += 1

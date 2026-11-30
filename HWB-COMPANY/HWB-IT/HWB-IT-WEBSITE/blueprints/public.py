@@ -525,6 +525,16 @@ FACILITIES_DATA = {
                 'transcript': 'This is what came out of a daycare rug that already looked clean. Daily vacuuming picks up surface crumbs, but kids sit and play directly on these fibers every day. Look at the difference after just one deep commercial extraction pass. Deep extraction pulls trapped dust and soil out of every classroom rug and hallway, leaving soft, fresh carpet with zero sticky residue. Then commercial air movers dry every room overnight so classrooms are completely ready before morning drop-off.'
             },
             {
+                'id': 'RIbiqEOpDMM',
+                'title': 'After-Hours Daycare Electrostatic Fogging: Toys, Shelves & Mini High Chairs',
+                'description': 'Watch HWB crews use commercial electrostatic fogging strictly after hours in empty Texas daycare classrooms to wrap fine, properly measured, child-safe disinfectant mist evenly around toddler toys, classroom shelves, building blocks, feeding trays, cubbies, and mini high chairs with full overnight dry time before morning drop-off.',
+                'upload_date': '2026-11-28T18:00:13Z',
+                'duration': 'PT34S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/RIbiqEOpDMM/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/RIbiqEOpDMM',
+                'transcript': 'Try disinfecting hundreds of toddler toys, classroom shelves, and mini high chairs by hand every single night. Wiping handles the main surfaces, but commercial electrostatic fogging wraps fine mist evenly around every corner—covering building blocks, feeding trays, cubbies, and classroom tables—strictly after hours when every room is empty. Using properly measured, child-safe disinfectant with full overnight dry time leaves classrooms fresh and ready before morning drop-off. Subscribe for more real commercial cleaning results.'
+            },
+            {
                 'id': 'KPeC_rPGShE',
                 'title': 'After-Hours Daycare Disinfection: ULV Fogging Classrooms, Cubbies & Offices',
                 'description': 'Watch HWB crews disinfect empty Texas daycare cubbies, preschool classrooms, toddler hallways, and offices after hours using child-safe EPA-registered products.',
@@ -652,6 +662,18 @@ FACILITIES_DATA = {
             {
                 'q': 'How does HWB keep restroom germs out of breakrooms and conference rooms, and prevent sticky floors?',
                 'a': 'HWB enforces a strict 4-Color Microfiber System (Red for toilets, Yellow for restroom sinks, Green for breakrooms, Blue for desks and conference rooms) and measures the exact dilution of neutral floor cleaner so breakroom and lobby floors are always smooth, clean, and never sticky.'
+            }
+        ],
+        'youtube_videos': [
+            {
+                'id': '3QJE65MVOQo',
+                'title': 'Why Commercial Floors Still Feel Sticky After Mopping (Look Inside the Bucket)',
+                'description': 'Ever wonder why commercial tile or hallway floors still feel sticky right after mopping? Watch why dirty mop water spreads gray film across the floor and how properly measured neutral cleaner, fresh water, and clean mop heads keep commercial floors bright and never sticky.',
+                'upload_date': '2026-11-26T18:00:04Z',
+                'duration': 'PT22S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/3QJE65MVOQo/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/shorts/3QJE65MVOQo',
+                'transcript': 'Ever wonder why commercial floors still feel sticky right after mopping? Look inside the mop bucket. When dirty water is not swapped out, every pass just spreads gray film and grime right back across the floor. Properly measured neutral cleaner, fresh water, and clean mop heads keep floors bright and never sticky. Subscribe for more real commercial cleaning tips.'
             }
         ]
     },

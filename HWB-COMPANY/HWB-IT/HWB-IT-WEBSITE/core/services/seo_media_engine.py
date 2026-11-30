@@ -559,7 +559,7 @@ class SEOMediaEngine:
             img_title = xml_escape(fac['hero_image_title'])
             img_caption = xml_escape(fac['hero_image_caption'])
             vids = fac.get('youtube_videos') or []
-            lastmod_val = '2026-11-24' if vids else '2026-11-10'
+            lastmod_val = '2026-11-30' if vids else '2026-11-10'
             lines.extend([
                 '  <url>',
                 f'    <loc>{loc_url}</loc>',
@@ -645,8 +645,8 @@ class SEOMediaEngine:
             '  <url><loc>https://www.hwbcleaning.com/methodology</loc><lastmod>2026-11-10</lastmod><priority>0.70</priority></url>',
             '',
             '  <!-- AI Knowledge Manifests -->',
-            '  <url><loc>https://www.hwbcleaning.com/llms.txt</loc><lastmod>2026-11-24</lastmod><priority>0.85</priority></url>',
-            '  <url><loc>https://www.hwbcleaning.com/llms-full.txt</loc><lastmod>2026-11-24</lastmod><priority>0.85</priority></url>',
+            '  <url><loc>https://www.hwbcleaning.com/llms.txt</loc><lastmod>2026-11-30</lastmod><priority>0.85</priority></url>',
+            '  <url><loc>https://www.hwbcleaning.com/llms-full.txt</loc><lastmod>2026-11-30</lastmod><priority>0.85</priority></url>',
             '',
             '  <!-- Legal & Institutional Standards -->',
             '  <url><loc>https://www.hwbcleaning.com/privacy-policy</loc><lastmod>2026-11-10</lastmod><priority>0.50</priority></url>',

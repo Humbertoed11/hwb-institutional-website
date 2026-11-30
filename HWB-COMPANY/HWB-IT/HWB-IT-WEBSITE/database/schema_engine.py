@@ -1521,6 +1521,26 @@ def apply_system_migrations(conn: Any, db_url: Optional[str] = None) -> None:
                     conn.rollback()
                     print(f"[MIGRATION ERROR] 059 failed and rolled back cleanly: {m059_err}", flush=True)
 
+            # Migration 060: Enterprise Institutions Core (BYTEA BidDocuments Vault, Page-Cited Review & Expiration Hygiene)
+            if "060_enterprise_institutions_vault_and_review" not in applied:
+                print("[MIGRATION] Applying 060_enterprise_institutions_vault_and_review...", flush=True)
+                try:
+                    apply_migration_060_enterprise_institutions_core(conn)
+                    cur.execute("""
+                        INSERT INTO "schema_migrations" (version, description)
+                        VALUES (
+                            '060_enterprise_institutions_vault_and_review',
+                            'Add cloud-durable BYTEA storage & extracted_text to BidDocuments, Go/No-Go fit_score & ai_review_json to InstitutionalBids, and archive past-due open bids'
+                        )
+                        ON CONFLICT (version) DO NOTHING;
+                    """)
+                    conn.commit()
+                    applied.add("060_enterprise_institutions_vault_and_review")
+                    print("[MIGRATION] 060_enterprise_institutions_vault_and_review successfully applied and recorded.", flush=True)
+                except Exception as m060_err:
+                    conn.rollback()
+                    print(f"[MIGRATION ERROR] 060 failed and rolled back cleanly: {m060_err}", flush=True)
+
             # Continuous Neural Scar & Vector Parity Gate (Local + Azure sigmajan-db / sigmajan-adb)
             try:
                 ensure_sigma_knowledge_scars_parity(conn)
@@ -4497,6 +4517,27 @@ def apply_migration_059_purge_empty_crawler_leads(conn: Any) -> dict:
         summary["ghost_outbox_purged"] = cur.rowcount or 0
     conn.commit()
     print(f"[MIGRATION 059] Summary: {summary}", flush=True)
+    return summary
+
+
+def apply_migration_060_enterprise_institutions_core(conn: Any) -> dict:
+    """
+    Phase 1 Enterprise Institutions Core:
+      1. Adds cloud-durable BYTEA file_bytes, source_url, extracted_text, and page_count
+         to "BidDocuments" so Local Docker and Live Azure share identical bid files.
+      2. Adds go_no_go, fit_score, ai_review_json, review_updated_at, and
+         source_attachment_count to "InstitutionalBids".
+      3. Archives expired past-due non-incumbent solicitations cleanly to 'Closed / Expired'.
+    """
+    from core.services.institutional_bid_intelligence import (
+        archive_expired_institutional_bids,
+        ensure_enterprise_institutions_columns,
+    )
+
+    ensure_enterprise_institutions_columns(conn)
+    archived = archive_expired_institutional_bids(conn)
+    summary = {"expired_bids_archived": archived}
+    print(f"[MIGRATION 060] Summary: {summary}", flush=True)
     return summary
 
 

@@ -526,6 +526,8 @@ def fetch_sam_opportunities(
                     "speed_tier": speed_tier,
                     "crew_note": crew_note,
                     "location_label": loc_label,
+                    "resource_links": list(opp.get("resourceLinks") or []),
+                    "description_url": str(opp.get("description") or "").strip(),
                 }
 
             offset += len(rows)
@@ -541,16 +543,26 @@ def fetch_sam_opportunities(
 def upsert_sam_opportunities(
     conn: Any,
     opportunities: List[Dict[str, Any]],
-) -> Tuple[int, List[Dict[str, Any]]]:
+) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Upserts verified Texas SAM.gov opportunities into PostgreSQL "InstitutionalBids".
-    Returns (total_synced, newly_inserted_list). Zero placeholder square footage or budgets.
+    Returns (total_synced, newly_inserted_list, due_date_amendments_list).
+    Zero placeholder square footage or budgets.
     """
     newly_inserted: List[Dict[str, Any]] = []
+    amendments_detected: List[Dict[str, Any]] = []
     synced = 0
 
     with conn.cursor() as cur:
         for opp in opportunities:
+            # Capture prior due date for automated amendment/extension detection
+            cur.execute(
+                'SELECT id, bid_due_date, status FROM "InstitutionalBids" WHERE solicitation_number = %s;',
+                (opp["solicitation_number"],),
+            )
+            prior_row = cur.fetchone()
+            prior_due = prior_row[1] if prior_row else None
+
             cur.execute(
                 """
                 INSERT INTO "InstitutionalBids" (
@@ -575,7 +587,12 @@ def upsert_sam_opportunities(
                     officer_email = COALESCE(NULLIF(EXCLUDED.officer_email, ''), "InstitutionalBids".officer_email),
                     officer_phone = COALESCE(NULLIF(EXCLUDED.officer_phone, ''), "InstitutionalBids".officer_phone),
                     bid_due_date = COALESCE(EXCLUDED.bid_due_date, "InstitutionalBids".bid_due_date),
-                    status = EXCLUDED.status,
+                    status = CASE
+                        WHEN "InstitutionalBids".status ILIKE 'In Progress%%'
+                          OR "InstitutionalBids".status IN ('Submitted', 'Awarded')
+                        THEN "InstitutionalBids".status
+                        ELSE EXCLUDED.status
+                    END,
                     compliance_status = EXCLUDED.compliance_status,
                     rfp_url = COALESCE(NULLIF(EXCLUDED.rfp_url, ''), "InstitutionalBids".rfp_url),
                     notes = EXCLUDED.notes,
@@ -585,12 +602,52 @@ def upsert_sam_opportunities(
                 opp,
             )
             row = cur.fetchone()
+            bid_id = int(row[0])
+            is_new = bool(row[1])
+            opp["bid_id"] = bid_id
             synced += 1
-            if row and row[1]:
+            if is_new:
                 newly_inserted.append(opp)
+            elif (
+                prior_due is not None
+                and opp.get("bid_due_date") is not None
+                and abs((opp["bid_due_date"] - prior_due).total_seconds()) >= 3600
+            ):
+                src_key = f"sam_due:{bid_id}:{opp['bid_due_date'].strftime('%Y%m%d%H%M')}"
+                cur.execute(
+                    'SELECT id FROM "BidAddenda" WHERE institutional_bid_id = %s AND source_email_id = %s LIMIT 1;',
+                    (bid_id, src_key),
+                )
+                if not cur.fetchone():
+                    cur.execute(
+                        'SELECT COUNT(*) FROM "BidAddenda" WHERE institutional_bid_id = %s;',
+                        (bid_id,),
+                    )
+                    anum = int(cur.fetchone()[0] or 0) + 1
+                    cur.execute(
+                        """
+                        INSERT INTO "BidAddenda" (
+                            bid_type, institutional_bid_id, addendum_number,
+                            issue_date, revised_bid_due_date, summary_of_changes,
+                            scope_impact, is_acknowledged, source_email_id
+                        ) VALUES (
+                            'InstitutionalBid', %s, %s,
+                            CURRENT_TIMESTAMP, %s, %s,
+                            'Schedule Change', FALSE, %s
+                        );
+                        """,
+                        (
+                            bid_id,
+                            f"SAM-DUE-{anum:02d}",
+                            opp["bid_due_date"],
+                            f"SAM.gov response deadline changed from {prior_due.strftime('%m/%d/%Y %I:%M %p')} to {opp['bid_due_date'].strftime('%m/%d/%Y %I:%M %p')}.",
+                            src_key,
+                        ),
+                    )
+                    amendments_detected.append(opp)
 
     conn.commit()
-    return synced, newly_inserted
+    return synced, newly_inserted, amendments_detected
 
 
 def sync_hwb_entity_registration(conn: Any, api_key: str) -> Optional[Dict[str, Any]]:
@@ -726,11 +783,20 @@ def send_new_sam_bid_telegram_alerts(new_bids: List[Dict[str, Any]]) -> int:
 
     sent = 0
     for bid in new_bids:
+        verdict = str(bid.get("go_no_go") or "CONDITIONAL GO").upper()
+        if verdict == "NO-GO" and not bid.get("_is_addendum_alert"):
+            continue
         due_dt = bid.get("bid_due_date")
         due_str = due_dt.strftime("%m/%d/%Y %I:%M %p UTC") if due_dt else "See Notice"
+        header = (
+            "🚨 *SAM.GOV BID ADDENDUM / AMENDMENT*"
+            if bid.get("_is_addendum_alert")
+            else "🏛️ *NEW SAM.GOV TEXAS BID*"
+        )
         msg = (
-            f"🏛️ *NEW SAM.GOV TEXAS BID*\n"
+            f"{header}\n"
             f"━━━━━━━━━━━━━━━━━━\n"
+            f"✅ *Review:* `{verdict}` (Fit `{bid.get('fit_score', 0)}/100` | `{bid.get('docs_vaulted', 0)}` Docs)\n"
             f"🎯 *Zone:* `{bid.get('ring_label', 'TX')}`\n"
             f"⚡ *Speed:* {bid.get('speed_tier', 'Solicitation')}\n"
             f"👷 *1099 Crew Match:* {bid.get('crew_note', 'Verify')}\n"
@@ -761,19 +827,31 @@ def run_sam_sync(
     send_telegram: bool = True,
     include_recent_closed: bool = False,
 ) -> Dict[str, Any]:
-    """Master entrypoint for SAM.gov Texas 100-mile ring opportunities and entity sync."""
+    """Master entrypoint for SAM.gov Texas 100-mile ring opportunities, doc vaulting, AI review & entity sync."""
     api_key = get_sam_api_key()
     if not api_key:
         print("[SAM_SYNC] SAM_API_KEY is not configured in environment.", flush=True)
         return {"status": "error", "reason": "missing_api_key"}
 
+    from core.services.institutional_bid_intelligence import (
+        archive_expired_institutional_bids,
+        download_sam_attachments,
+        ensure_enterprise_institutions_columns,
+        review_institutional_bid,
+    )
+
     print(
-        f"--- SigmaFidelity SAM.gov Sync (TX 100-Mile Rings, NAICS 561720/561210, {days}d) ---",
+        f"--- SigmaFidelity SAM.gov Enterprise Sync (TX 100-Mile Rings, Docs Vault & AI Review, {days}d) ---",
         flush=True,
     )
 
     conn = psycopg2.connect(get_db_url())
+    docs_downloaded = 0
+    reviews_completed = 0
+    addenda_alerts: List[Dict[str, Any]] = []
     try:
+        ensure_enterprise_institutions_columns(conn)
+        expired_archived = archive_expired_institutional_bids(conn)
         ring_partners = load_tx_subcontractor_ring_counts(conn)
         opportunities = fetch_sam_opportunities(
             api_key=api_key,
@@ -781,18 +859,60 @@ def run_sam_sync(
             include_recent_closed=include_recent_closed,
             ring_partner_counts=ring_partners,
         )
-        synced_count, new_bids = upsert_sam_opportunities(conn, opportunities)
+        synced_count, new_bids, due_amendments = upsert_sam_opportunities(conn, opportunities)
+        addenda_alerts.extend([{**b, "_is_addendum_alert": True} for b in due_amendments])
+
+        # Vault attachments & run page-cited Go/No-Go review on each synced open bid
+        for opp in opportunities:
+            bid_id = opp.get("bid_id")
+            if not bid_id:
+                continue
+            dl = download_sam_attachments(
+                conn=conn,
+                institutional_bid_id=bid_id,
+                solicitation_number=opp["solicitation_number"],
+                resource_links=opp.get("resource_links") or [],
+                description_url=opp.get("description_url") or "",
+                api_key=api_key,
+            )
+            docs_downloaded += int(dl.get("downloaded") or 0)
+            if dl.get("addenda_detected"):
+                addenda_alerts.append({**opp, "_is_addendum_alert": True})
+
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT review_updated_at, go_no_go, fit_score, source_attachment_count FROM "InstitutionalBids" WHERE id = %s;',
+                    (bid_id,),
+                )
+                rstat = cur.fetchone()
+            needs_review = (
+                rstat is None
+                or rstat[0] is None
+                or int(dl.get("downloaded") or 0) > 0
+            )
+            if needs_review:
+                rev = review_institutional_bid(conn, bid_id)
+                reviews_completed += 1
+                opp["go_no_go"] = rev.get("verdict")
+                opp["fit_score"] = rev.get("fit_score")
+                opp["docs_vaulted"] = len(rev.get("_documents_reviewed") or [])
+            else:
+                opp["go_no_go"] = rstat[1]
+                opp["fit_score"] = rstat[2]
+                opp["docs_vaulted"] = rstat[3]
+
         entity_info = sync_hwb_entity_registration(conn, api_key)
     finally:
         conn.close()
 
     alerts_sent = 0
-    if send_telegram and new_bids:
-        alerts_sent = send_new_sam_bid_telegram_alerts(new_bids)
+    if send_telegram and (new_bids or addenda_alerts):
+        alerts_sent = send_new_sam_bid_telegram_alerts(new_bids + addenda_alerts)
 
     print(
-        f"[SAM_SYNC] Complete: {synced_count} active TX bids synced "
-        f"({len(new_bids)} new) | 1099 Rings: {ring_partners} | "
+        f"[SAM_SYNC] Complete: {synced_count} active TX bids synced ({len(new_bids)} new) | "
+        f"Docs vaulted: {docs_downloaded} | AI reviews: {reviews_completed} | "
+        f"Expired archived: {expired_archived} | Addenda alerts: {len(addenda_alerts)} | "
         f"Telegram alerts: {alerts_sent} | Entity: {entity_info}",
         flush=True,
     )
@@ -801,6 +921,10 @@ def run_sam_sync(
         "synced_count": synced_count,
         "new_count": len(new_bids),
         "new_bids": [b["solicitation_number"] for b in new_bids],
+        "docs_downloaded": docs_downloaded,
+        "reviews_completed": reviews_completed,
+        "expired_archived": expired_archived,
+        "addenda_alerts": len(addenda_alerts),
         "ring_partners": ring_partners,
         "telegram_alerts_sent": alerts_sent,
         "entity": entity_info,

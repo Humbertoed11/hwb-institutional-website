@@ -68,8 +68,16 @@ class YamamotoMotoEstimatingTestSuite(unittest.TestCase):
         """Yamamoto Moto tests Institutional Bids Desk rendering and asset stream access."""
         log_audit("Inspecting Module 1: Institutional Bids Desk (/admin/operations?view=institutional_bids)")
         client = self.get_authenticated_client()
-        res = client.get('/admin/operations?view=institutional_bids')
-        self.assertEqual(res.status_code, 200, "Institutional Desk returned non-200 status")
+        # Default Live Open desk renders cleanly and keeps expired bids archived
+        res_live = client.get('/admin/operations?view=institutional_bids')
+        self.assertEqual(res_live.status_code, 200, "Institutional Desk returned non-200 status")
+        html_live = res_live.data.decode('utf-8')
+        self.assertIn("Live Open", html_live, "Live Open tab missing from Institutional Desk")
+        self.assertIn("Closed / Expired", html_live, "Closed / Expired tab missing from Institutional Desk")
+
+        # Historical NTTA benchmark (10/07/2026) renders with 100% asset & CT timestamp fidelity in All/Closed view
+        res = client.get('/admin/operations?view=institutional_bids&inst_tab=all')
+        self.assertEqual(res.status_code, 200, "Institutional Desk (all tab) returned non-200 status")
 
         html = res.data.decode('utf-8')
         # 1. NTTA Solicitation presence

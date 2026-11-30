@@ -12842,5 +12842,875 @@ Owner &amp; Operator | HWB Cleaning Services LLC<br />
     window.openCopyStudioFromEnrollModal = openCopyStudioFromEnrollModal;
     window.stayOnLeadsAfterEnrollment = stayOnLeadsAfterEnrollment;
 
+    // --- Unified Institutional Bid Review, Cloud Documents & Estimator Hub (Phase 3) ---
+    let _instHubCache = null;
+    let _instHubActiveBid = null;
+    let _instHubLastEstimate = null;
+
+    function _getInstitutionalBidsMap() {
+        if (_instHubCache) return _instHubCache;
+        _instHubCache = {};
+        const el = document.getElementById('institutional-bids-data');
+        if (el) {
+            try {
+                const arr = JSON.parse(el.textContent || '[]');
+                arr.forEach(item => { _instHubCache[String(item.id)] = item; });
+            } catch (err) {
+                console.warn('Could not parse institutional bids payload:', err);
+            }
+        }
+        return _instHubCache;
+    }
+
+    function _escHtml(val) {
+        return String(val == null ? '' : val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function _applyVerdictPill(badgeEl, verdict) {
+        if (!badgeEl) return;
+        const v = String(verdict || 'PENDING REVIEW').toUpperCase();
+        badgeEl.textContent = v;
+        if (v === 'STRONG GO') {
+            badgeEl.style.background = '#dcfce7';
+            badgeEl.style.color = '#166534';
+            badgeEl.style.borderColor = '#86efac';
+        } else if (v === 'CONDITIONAL GO') {
+            badgeEl.style.background = '#fef3c7';
+            badgeEl.style.color = '#92400e';
+            badgeEl.style.borderColor = '#fcd34d';
+        } else if (v === 'NO-GO') {
+            badgeEl.style.background = '#fee2e2';
+            badgeEl.style.color = '#991b1b';
+            badgeEl.style.borderColor = '#fca5a5';
+        } else {
+            badgeEl.style.background = '#f1f5f9';
+            badgeEl.style.color = '#475569';
+            badgeEl.style.borderColor = '#cbd5e1';
+        }
+    }
+
+    function _renderInstitutionalReview(review) {
+        const container = document.getElementById('inst-hub-review-body');
+        if (!container) return;
+        if (!review || typeof review !== 'object') {
+            container.innerHTML = '<div style="padding:1.25rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;color:#475569;">No AI review saved for this opportunity yet. Click <strong>Re-Run AI Review</strong> to analyze the attached documents.</div>';
+            return;
+        }
+        const dates = review.critical_dates || {};
+        const db = review.deal_breakers_and_eligibility || {};
+        const fitReasons = Array.isArray(review.scope_fit_reasons) ? review.scope_fit_reasons : [];
+        const gaps = Array.isArray(review.eligibility_gaps) ? review.eligibility_gaps : [];
+        const forms = Array.isArray(review.required_forms_checklist) ? review.required_forms_checklist : [];
+
+        const listHtml = (items, emptyMsg) => {
+            if (!items.length) return `<div style="color:#64748b;font-size:0.78rem;">${_escHtml(emptyMsg)}</div>`;
+            return '<ul style="margin:0.35rem 0 0 1.15rem;padding:0;display:flex;flex-direction:column;gap:0.3rem;">'
+                + items.map(it => `<li style="font-size:0.8rem;color:#334155;">${_escHtml(it)}</li>`).join('')
+                + '</ul>';
+        };
+
+        container.innerHTML = `
+            <div style="padding:0.95rem 1.05rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:0.9rem;">
+                <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#64748b;margin-bottom:0.25rem;">Executive Summary</div>
+                <div style="font-size:0.86rem;color:#0f172a;font-weight:500;">${_escHtml(review.executive_summary || 'Review ready.')}</div>
+                ${review.recommended_next_step ? `<div style="margin-top:0.65rem;padding:0.6rem 0.8rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:0.8rem;color:#1e3a8a;"><strong>Next Step:</strong> ${_escHtml(review.recommended_next_step)}</div>` : ''}
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.9rem;margin-bottom:0.9rem;">
+                <div style="padding:0.9rem 1rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#64748b;margin-bottom:0.45rem;">Critical Dates (Page-Cited)</div>
+                    <div style="display:grid;gap:0.35rem;font-size:0.8rem;">
+                        <div><strong>Bid Due:</strong> ${_escHtml(dates.bid_due || 'Not stated')}</div>
+                        <div><strong>Questions Due:</strong> ${_escHtml(dates.questions_due || 'Not stated')}</div>
+                        <div><strong>Site Walk / Pre-Bid:</strong> ${_escHtml(dates.walkthrough_site_visit || 'Not stated')}</div>
+                        <div><strong>Award / Start:</strong> ${_escHtml(dates.award_or_start || 'Not stated')}</div>
+                    </div>
+                </div>
+                <div style="padding:0.9rem 1rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#64748b;margin-bottom:0.45rem;">Eligibility &amp; Deal-Breakers</div>
+                    <div style="display:grid;gap:0.35rem;font-size:0.8rem;">
+                        <div><strong>Wage Floor:</strong> ${_escHtml(db.wage_floor || 'Not stated')}</div>
+                        <div><strong>Bonding:</strong> ${_escHtml(db.bonding_required || 'Not stated')}</div>
+                        <div><strong>Insurance:</strong> ${_escHtml(db.insurance_minimums || 'Not stated')}</div>
+                        <div><strong>References:</strong> ${_escHtml(db.reference_letters || 'Not stated')}</div>
+                        <div><strong>Set-Aside / Co-op:</strong> ${_escHtml(db.set_aside_or_coop_rule || 'Not stated')}</div>
+                        <div><strong>Estimated Area:</strong> ${_escHtml(db.cleanable_sqft_estimate || 'Not stated')}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.9rem;">
+                <div style="padding:0.9rem 1rem;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
+                    <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#166534;">Why It Fits HWB</div>
+                    ${listHtml(fitReasons, 'No fit notes listed.')}
+                </div>
+                <div style="padding:0.9rem 1rem;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;">
+                    <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#92400e;">Gaps &amp; Watch Items</div>
+                    ${listHtml(gaps, 'No gaps flagged.')}
+                </div>
+                <div style="padding:0.9rem 1rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#334155;">Required Forms Checklist</div>
+                    ${listHtml(forms, 'No mandatory forms listed yet.')}
+                </div>
+            </div>
+        `;
+    }
+
+    function _loadInstitutionalDocsAndAddenda(bidId) {
+        const docsList = document.getElementById('inst-hub-docs-list');
+        const addendaList = document.getElementById('inst-hub-addenda-list');
+        if (docsList) docsList.innerHTML = '<div style="font-size:0.8rem;color:#64748b;">Loading saved documents...</div>';
+        if (addendaList) addendaList.innerHTML = '<div style="font-size:0.8rem;color:#64748b;">Loading addenda...</div>';
+
+        fetch(`/api/v1/bids/${bidId}/documents`, { credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(data => {
+                if (!docsList) return;
+                const docs = (data && data.documents) || [];
+                if (!docs.length) {
+                    docsList.innerHTML = '<div style="padding:0.9rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.8rem;color:#64748b;">No documents saved for this opportunity yet.</div>';
+                    return;
+                }
+                docsList.innerHTML = docs.map(d => {
+                    const sizeKb = d.file_size ? `${Math.max(1, Math.round(d.file_size / 1024))} KB` : 'Saved';
+                    const pagesTxt = d.page_count ? ` &bull; ${d.page_count} page${d.page_count === 1 ? '' : 's'}` : '';
+                    const dlUrl = d.download_url || `/api/v1/bids/documents/${d.id}/download`;
+                    return `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.7rem 0.9rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
+                            <div>
+                                <div style="font-size:0.82rem;font-weight:700;color:#0f172a;">${_escHtml(d.document_name)}</div>
+                                <div style="font-size:0.72rem;color:#64748b;margin-top:0.15rem;">${_escHtml(d.document_type || 'Attachment')} &bull; ${sizeKb}${pagesTxt}</div>
+                            </div>
+                            <div style="display:flex;gap:0.45rem;">
+                                <a href="${_escHtml(dlUrl)}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height:32px;padding:0 0.75rem;font-size:0.74rem;font-weight:700;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;">View</a>
+                                <a href="${_escHtml(dlUrl)}?download=1" class="isc-btn isc-btn-primary" style="height:32px;padding:0 0.75rem;font-size:0.74rem;font-weight:700;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;">Download</a>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            })
+            .catch(() => {
+                if (docsList) docsList.innerHTML = '<div style="color:#991b1b;font-size:0.8rem;">Could not load saved documents.</div>';
+            });
+
+        fetch(`/api/v1/bids/${bidId}/addenda`, { credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(data => {
+                if (!addendaList) return;
+                const rows = (data && data.addenda) || [];
+                if (!rows.length) {
+                    addendaList.innerHTML = '<div style="padding:0.9rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.8rem;color:#64748b;">No addenda recorded for this bid.</div>';
+                    return;
+                }
+                addendaList.innerHTML = rows.map(a => {
+                    const ackBadge = a.is_acknowledged
+                        ? '<span style="font-size:0.72rem;font-weight:700;color:#166534;background:#dcfce7;border:1px solid #86efac;padding:0.2rem 0.6rem;border-radius:6px;">Reviewed</span>'
+                        : `<button type="button" onclick="acknowledgeInstitutionalAddendum(${a.id})" class="isc-btn isc-btn-primary" style="height:32px;padding:0 0.8rem;font-size:0.74rem;font-weight:700;border-radius:6px;background:#b45309;border-color:#b45309;">Mark Reviewed</button>`;
+                    return `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.75rem 0.9rem;background:${a.is_acknowledged ? '#ffffff' : '#fffbeb'};border:1px solid ${a.is_acknowledged ? '#e2e8f0' : '#fcd34d'};border-radius:8px;">
+                            <div style="max-width:680px;">
+                                <div style="font-size:0.82rem;font-weight:800;color:#0f172a;">Addendum ${_escHtml(a.addendum_number)}</div>
+                                <div style="font-size:0.78rem;color:#334155;margin-top:0.2rem;">${_escHtml(a.summary_of_changes)}</div>
+                            </div>
+                            <div>${ackBadge}</div>
+                        </div>
+                    `;
+                }).join('');
+            })
+            .catch(() => {
+                if (addendaList) addendaList.innerHTML = '<div style="color:#991b1b;font-size:0.8rem;">Could not load addenda.</div>';
+            });
+    }
+
+    function _prefillInstitutionalEstimator(bid) {
+        const sqftInput = document.getElementById('inst-est-sqft');
+        const sitesInput = document.getElementById('inst-est-sites');
+        const termInput = document.getElementById('inst-est-term');
+        const hrsInput = document.getElementById('inst-est-weekly-hrs');
+        const wageInput = document.getElementById('inst-est-wage');
+        const hintEl = document.getElementById('inst-est-wage-hint');
+        const outEl = document.getElementById('inst-est-output');
+        const fbEl = document.getElementById('inst-est-feedback');
+
+        if (outEl) outEl.style.display = 'none';
+        if (fbEl) fbEl.textContent = '';
+        _instHubLastEstimate = null;
+
+        let sqft = Number(bid.cleanable_sqft || 0);
+        const rev = bid.ai_review || {};
+        const db = rev.deal_breakers_and_eligibility || {};
+        if (!sqft && db.cleanable_sqft_estimate) {
+            const mSf = String(db.cleanable_sqft_estimate).replace(/,/g, '').match(/(\d{3,7})/);
+            if (mSf) sqft = Number(mSf[1]);
+        }
+        if (!sqft) sqft = 25000;
+
+        let wage = 16.50;
+        let wageNote = 'Default Texas commercial cleaning wage applied.';
+        if (db.wage_floor) {
+            const mWage = String(db.wage_floor).match(/\$?\s*(\d{2}(?:\.\d{1,2})?)/);
+            if (mWage) {
+                wage = Math.max(15.0, parseFloat(mWage[1]));
+                wageNote = `Pre-filled from RFP wage requirement: ${db.wage_floor}`;
+            }
+        }
+
+        if (sqftInput) sqftInput.value = Math.round(sqft);
+        if (sitesInput) sitesInput.value = Math.max(1, Number(bid.facilities_count || 1));
+        if (termInput) termInput.value = Math.max(1, Number(bid.contract_term_months || 24));
+        if (hrsInput) hrsInput.value = Math.max(15, Math.round((sqft / 3500) * 5));
+        if (wageInput) wageInput.value = wage.toFixed(2);
+        if (hintEl) hintEl.textContent = wageNote;
+    }
+
+    function switchInstHubTab(tabName) {
+        const tabs = ['review', 'docs', 'estimate', 'workspace'];
+        tabs.forEach(t => {
+            const pane = document.getElementById(`inst-hub-pane-${t}`);
+            const btn = document.getElementById(`inst-hub-tab-${t}`);
+            if (pane) pane.style.display = (t === tabName) ? 'block' : 'none';
+            if (btn) {
+                if (t === tabName) {
+                    btn.classList.add('isc-btn-primary');
+                    btn.classList.remove('isc-btn-outline');
+                } else {
+                    btn.classList.remove('isc-btn-primary');
+                    btn.classList.add('isc-btn-outline');
+                }
+            }
+        });
+        if (tabName === 'workspace' && _instHubActiveBid) {
+            _refreshInstWorkspace(_instHubActiveBid);
+        }
+    }
+
+    function openInstitutionalBidHub(bidId, initialTab) {
+        const map = _getInstitutionalBidsMap();
+        const bid = map[String(bidId)];
+        if (!bid) return;
+        _instHubActiveBid = bid;
+
+        const idInput = document.getElementById('inst-hub-bid-id');
+        if (idInput) idInput.value = String(bid.id);
+        const solBadge = document.getElementById('inst-hub-sol-badge');
+        if (solBadge) solBadge.textContent = bid.solicitation_number || `IB-#${bid.id}`;
+        const vBadge = document.getElementById('inst-hub-verdict-badge');
+        _applyVerdictPill(vBadge, bid.go_no_go);
+        const scoreBadge = document.getElementById('inst-hub-score-badge');
+        if (scoreBadge) scoreBadge.textContent = bid.fit_score ? `Fit Score: ${bid.fit_score}/100` : '';
+        const titleEl = document.getElementById('inst-hub-title');
+        if (titleEl) titleEl.textContent = bid.title || 'Institutional Opportunity';
+        const metaEl = document.getElementById('inst-hub-meta');
+        if (metaEl) {
+            metaEl.textContent = `${bid.agency_name || 'Public Agency'} • ${bid.portal_name || 'Portal'} • Due: ${bid.bid_due_display || 'See RFP'}`;
+        }
+        const portalLink = document.getElementById('inst-hub-portal-link');
+        if (portalLink) {
+            if (bid.rfp_url) {
+                portalLink.href = bid.rfp_url;
+                portalLink.style.display = 'inline-flex';
+            } else {
+                portalLink.style.display = 'none';
+            }
+        }
+        const statusSel = document.getElementById('inst-hub-status-select');
+        if (statusSel && bid.status) {
+            let matched = false;
+            Array.from(statusSel.options).forEach(opt => {
+                if (opt.value === bid.status) matched = true;
+            });
+            if (!matched) {
+                const extra = document.createElement('option');
+                extra.value = bid.status;
+                extra.textContent = bid.status;
+                statusSel.appendChild(extra);
+            }
+            statusSel.value = bid.status;
+        }
+        const startBtn = document.getElementById('inst-hub-start-btn');
+        if (startBtn) {
+            const stLow = String(bid.status || '').toLowerCase();
+            if (stLow.includes('submitted')) {
+                startBtn.textContent = 'Bid Submitted';
+            } else if (stLow.includes('in progress') || (bid.ai_review && bid.ai_review._bid_execution && bid.ai_review._bid_execution.bidding_started)) {
+                startBtn.textContent = 'Bidding Active';
+            } else {
+                startBtn.textContent = 'Start Bidding';
+            }
+        }
+
+        _renderInstitutionalReview(bid.ai_review);
+        _loadInstitutionalDocsAndAddenda(bid.id);
+        _prefillInstitutionalEstimator(bid);
+        _refreshInstWorkspace(bid);
+        switchInstHubTab(initialTab || 'review');
+        openModal('modal-institutional-bid-hub');
+    }
+
+    // --- Phase 4: Start Bidding, Checklist, RFIs, Proposal (.docx/.xlsx) & Pre-Submit Gate ---
+    let _instActiveChecklist = [];
+    let _instActiveRfiSuggestions = [];
+
+    function _renderInstChecklist() {
+        const listEl = document.getElementById('inst-ws-checklist-items');
+        const progEl = document.getElementById('inst-ws-checklist-progress');
+        if (!listEl) return;
+        const doneCnt = _instActiveChecklist.filter(i => i.done).length;
+        if (progEl) progEl.textContent = `${doneCnt} / ${_instActiveChecklist.length} Ready`;
+        if (!_instActiveChecklist.length) {
+            listEl.innerHTML = '<div style="font-size:0.78rem;color:#64748b;">Click <strong>Start Bidding</strong> to build your mandatory forms checklist from this RFP.</div>';
+            return;
+        }
+        listEl.innerHTML = _instActiveChecklist.map((item, idx) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:0.45rem 0.65rem;background:${item.done ? '#f0fdf4' : '#f8fafc'};border:1px solid ${item.done ? '#bbf7d0' : '#e2e8f0'};border-radius:6px;">
+                <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.8rem;color:#0f172a;margin:0;flex:1;">
+                    <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleInstChecklistItem(${idx}, this.checked)" style="width:16px;height:16px;cursor:pointer;">
+                    <span style="${item.done ? 'text-decoration:line-through;color:#475569;' : 'font-weight:600;'}">${_escHtml(item.label)}</span>
+                </label>
+                <span style="font-size:0.68rem;font-weight:700;color:#64748b;white-space:nowrap;">${_escHtml(item.category || 'Form')}</span>
+            </div>
+        `).join('');
+    }
+
+    function _renderInstPackageLinks(pkg) {
+        const box = document.getElementById('inst-ws-pkg-links');
+        if (!box) return;
+        if (!pkg || !pkg.proposal_url) {
+            box.innerHTML = '<span style="font-size:0.76rem;color:#475569;">No proposal package generated yet.</span>';
+            return;
+        }
+        box.innerHTML = `
+            <a href="${_escHtml(pkg.proposal_url)}" class="isc-btn isc-btn-primary" style="height:34px;padding:0 0.9rem;font-size:0.76rem;font-weight:700;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;">Download Proposal (.docx)</a>
+            <a href="${_escHtml(pkg.pricing_url)}" class="isc-btn" style="height:34px;padding:0 0.9rem;font-size:0.76rem;font-weight:700;border-radius:6px;background:#047857;color:#ffffff;text-decoration:none;display:inline-flex;align-items:center;">Download Pricing Sheet (.xlsx)</a>
+            <span style="font-size:0.72rem;color:#1e40af;">Generated ${_escHtml(pkg.generated_at || '')}</span>
+        `;
+    }
+
+    function _refreshInstWorkspace(bid) {
+        if (!bid) return;
+        const exec = (bid.ai_review && bid.ai_review._bid_execution) || {};
+        _instActiveChecklist = Array.isArray(exec.checklist) ? exec.checklist.map(x => ({ ...x })) : [];
+        _renderInstChecklist();
+        _renderInstPackageLinks(exec.generated_package);
+
+        const calEl = document.getElementById('inst-ws-calendar-summary');
+        if (calEl) {
+            const evs = exec.calendar_events || {};
+            const evKeys = Object.keys(evs);
+            if (exec.bidding_started) {
+                calEl.textContent = evKeys.length
+                    ? `Bidding Active (Started ${exec.started_at || 'Today'}) • ${evKeys.length} Outlook Calendar hold(s) scheduled.`
+                    : `Bidding Active (Started ${exec.started_at || 'Today'}) • Checklist ready.`;
+            } else {
+                calEl.textContent = 'Click Start Bidding to move into In Progress, lock Outlook calendar holds, and build your forms checklist.';
+            }
+        }
+
+        const sugEl = document.getElementById('inst-ws-rfi-suggestions');
+        _instActiveRfiSuggestions = Array.isArray(exec.rfi_suggestions) ? exec.rfi_suggestions : [];
+        if (sugEl) {
+            if (_instActiveRfiSuggestions.length) {
+                sugEl.innerHTML = '<span style="font-size:0.72rem;font-weight:700;color:#64748b;align-self:center;">Quick Fill:</span>'
+                    + _instActiveRfiSuggestions.map((s, idx) =>
+                        `<button type="button" onclick="useSuggestedInstRfi(${idx})" class="isc-btn isc-btn-outline" style="height:28px;padding:0 0.65rem;font-size:0.72rem;border-radius:6px;">${_escHtml(s.subject)}</button>`
+                    ).join('');
+            } else {
+                sugEl.innerHTML = '';
+            }
+        }
+
+        // Load logged RFIs
+        fetch(`/api/v1/bids/${bid.id}/rfis`, { credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(data => {
+                const rfiList = document.getElementById('inst-ws-rfi-list');
+                if (!rfiList) return;
+                const rfis = (data && data.rfis) || [];
+                if (!rfis.length) {
+                    rfiList.innerHTML = '<div style="font-size:0.76rem;color:#64748b;">No buyer questions logged yet.</div>';
+                    return;
+                }
+                rfiList.innerHTML = rfis.map(r => `
+                    <div style="padding:0.55rem 0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:0.78rem;">
+                        <div style="font-weight:800;color:#0f172a;">${_escHtml(r.rfi_number)} — ${_escHtml(r.subject)} <span style="font-weight:600;color:#1e40af;">(${_escHtml(r.status || 'Logged')})</span></div>
+                        <div style="color:#334155;margin-top:0.2rem;">${_escHtml(r.question)}</div>
+                    </div>
+                `).join('');
+            });
+
+        // Load Pre-Submit Gate Check
+        fetch(`/api/v1/institutional-bids/${bid.id}/pre-submit-check`, { credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(data => {
+                const box = document.getElementById('inst-ws-presubmit-box');
+                const subBtn = document.getElementById('inst-ws-submit-btn');
+                if (!box || !data || !data.gate) return;
+                const g = data.gate;
+                const parts = [];
+                if (g.blockers && g.blockers.length) {
+                    g.blockers.forEach(b => parts.push(`<div style="padding:0.5rem 0.7rem;background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;color:#991b1b;font-weight:700;margin-bottom:0.35rem;">Blocker: ${_escHtml(b)}</div>`));
+                } else {
+                    parts.push('<div style="padding:0.5rem 0.7rem;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;color:#166534;font-weight:700;margin-bottom:0.35rem;">All addenda reviewed — cleared to submit.</div>');
+                }
+                if (g.warnings && g.warnings.length) {
+                    g.warnings.forEach(w => parts.push(`<div style="padding:0.4rem 0.7rem;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;color:#92400e;font-size:0.76rem;margin-bottom:0.3rem;">Note: ${_escHtml(w)}</div>`));
+                }
+                box.innerHTML = parts.join('');
+                if (subBtn) subBtn.disabled = !g.ready;
+            });
+    }
+
+    function startInstitutionalBidding(explicitBidId) {
+        const bidId = explicitBidId || document.getElementById('inst-hub-bid-id')?.value;
+        if (!bidId) return;
+        fetch(`/api/v1/institutional-bids/${bidId}/start-bidding`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ push_calendar: true })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const map = _getInstitutionalBidsMap();
+                    const bid = map[String(bidId)];
+                    if (bid) {
+                        bid.status = data.bid_status || 'In Progress — Bidding';
+                        bid.ai_review = bid.ai_review || {};
+                        bid.ai_review._bid_execution = data.execution;
+                        openInstitutionalBidHub(bid.id, 'workspace');
+                    } else {
+                        window.location.reload();
+                    }
+                } else {
+                    alert(data.message || 'Could not start bidding.');
+                }
+            })
+            .catch(() => alert('Could not reach Start Bidding service.'));
+    }
+
+    function _persistInstChecklist() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        if (!bidId) return;
+        fetch(`/api/v1/institutional-bids/${bidId}/checklist`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ checklist: _instActiveChecklist })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success' && _instHubActiveBid) {
+                    _instHubActiveBid.ai_review = _instHubActiveBid.ai_review || {};
+                    _instHubActiveBid.ai_review._bid_execution = _instHubActiveBid.ai_review._bid_execution || {};
+                    _instHubActiveBid.ai_review._bid_execution.checklist = data.checklist;
+                    _refreshInstWorkspace(_instHubActiveBid);
+                }
+            });
+    }
+
+    function toggleInstChecklistItem(idx, checked) {
+        if (!_instActiveChecklist[idx]) return;
+        _instActiveChecklist[idx].done = !!checked;
+        _renderInstChecklist();
+        _persistInstChecklist();
+    }
+
+    function addCustomInstChecklistItem() {
+        const input = document.getElementById('inst-ws-custom-item');
+        const val = (input?.value || '').trim();
+        if (!val) return;
+        _instActiveChecklist.push({
+            id: `custom_${Date.now()}`,
+            label: val,
+            category: 'Custom',
+            done: false
+        });
+        if (input) input.value = '';
+        _renderInstChecklist();
+        _persistInstChecklist();
+    }
+
+    function useSuggestedInstRfi(idx) {
+        const s = _instActiveRfiSuggestions[idx];
+        if (!s) return;
+        const subj = document.getElementById('inst-ws-rfi-subject');
+        const q = document.getElementById('inst-ws-rfi-question');
+        if (subj) subj.value = s.subject || '';
+        if (q) q.value = s.question || '';
+    }
+
+    function submitInstRfi() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const subj = (document.getElementById('inst-ws-rfi-subject')?.value || '').trim();
+        const q = (document.getElementById('inst-ws-rfi-question')?.value || '').trim();
+        const fb = document.getElementById('inst-ws-rfi-feedback');
+        if (!bidId || !subj || !q) {
+            if (fb) {
+                fb.style.color = '#991b1b';
+                fb.textContent = 'Enter both a topic and question first.';
+            }
+            return;
+        }
+        fetch(`/api/v1/institutional-bids/${bidId}/rfi-stage`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subject: subj, question: q, stage_outbox: true })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    document.getElementById('inst-ws-rfi-subject').value = '';
+                    document.getElementById('inst-ws-rfi-question').value = '';
+                    if (fb) {
+                        fb.style.color = '#047857';
+                        fb.textContent = data.outbox_id
+                            ? `${data.rfi_number} logged & email staged in Pending Outbox (#${data.outbox_id}) for approval.`
+                            : `${data.rfi_number} logged (no buyer email on file for outbox).`;
+                    }
+                    if (_instHubActiveBid) _refreshInstWorkspace(_instHubActiveBid);
+                } else if (fb) {
+                    fb.style.color = '#991b1b';
+                    fb.textContent = data.message || 'Could not log RFI.';
+                }
+            });
+    }
+
+    function generateInstBidPackage() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const btn = document.getElementById('inst-ws-gen-pkg-btn');
+        if (!bidId) return;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Generating Files...';
+        }
+        fetch(`/api/v1/institutional-bids/${bidId}/generate-package`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success' && data.package) {
+                    if (_instHubActiveBid) {
+                        _instHubActiveBid.ai_review = _instHubActiveBid.ai_review || {};
+                        _instHubActiveBid.ai_review._bid_execution = _instHubActiveBid.ai_review._bid_execution || {};
+                        _instHubActiveBid.ai_review._bid_execution.generated_package = data.package;
+                    }
+                    _renderInstPackageLinks(data.package);
+                    _loadInstitutionalDocsAndAddenda(bidId);
+                    if (_instHubActiveBid) _refreshInstWorkspace(_instHubActiveBid);
+                } else {
+                    alert(data.message || 'Could not generate bid package.');
+                }
+            })
+            .finally(() => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Generate Bid Package';
+                }
+            });
+    }
+
+    function submitFinalInstitutionalBid() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const refVal = (document.getElementById('inst-ws-confirm-ref')?.value || '').trim();
+        const fileInput = document.getElementById('inst-ws-receipt-file');
+        const fb = document.getElementById('inst-ws-submit-feedback');
+        if (!bidId) return;
+
+        const formData = new FormData();
+        formData.append('confirmation_ref', refVal);
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+            formData.append('receipt_file', fileInput.files[0]);
+        }
+
+        fetch(`/api/v1/institutional-bids/${bidId}/submit`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formData
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    if (fb) {
+                        fb.style.color = '#047857';
+                        fb.textContent = `Bid marked Submitted (${data.submitted_at}).`;
+                    }
+                    setTimeout(() => window.location.reload(), 700);
+                } else if (fb) {
+                    fb.style.color = '#991b1b';
+                    fb.textContent = data.message || 'Submission blocked.';
+                }
+            });
+    }
+
+    function stageInstOpenRecordsDebrief() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const fb = document.getElementById('inst-ws-submit-feedback');
+        if (!bidId) return;
+        fetch(`/api/v1/institutional-bids/${bidId}/debrief-request`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success' && fb) {
+                    fb.style.color = '#1e40af';
+                    fb.textContent = `Texas Open Records debrief request staged in Pending Outbox (#${data.outbox_id}) for approval.`;
+                } else if (fb) {
+                    fb.style.color = '#991b1b';
+                    fb.textContent = data.message || 'Could not stage debrief request.';
+                }
+            });
+    }
+
+    function rerunInstitutionalAiReview() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const btn = document.getElementById('inst-hub-rerun-btn');
+        if (!bidId) return;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Reviewing Documents...';
+        }
+        fetch(`/api/v1/institutional-bids/${bidId}/review`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success' && data.review) {
+                    if (_instHubActiveBid) {
+                        _instHubActiveBid.ai_review = data.review;
+                        _instHubActiveBid.go_no_go = data.verdict;
+                        _instHubActiveBid.fit_score = data.fit_score;
+                    }
+                    _applyVerdictPill(document.getElementById('inst-hub-verdict-badge'), data.verdict);
+                    const scoreEl = document.getElementById('inst-hub-score-badge');
+                    if (scoreEl) scoreEl.textContent = `Fit Score: ${data.fit_score || 0}/100`;
+                    _renderInstitutionalReview(data.review);
+                } else {
+                    alert(data.message || 'Review could not be completed.');
+                }
+            })
+            .catch(() => alert('Could not contact review service.'))
+            .finally(() => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Re-Run AI Review';
+                }
+            });
+    }
+
+    function acknowledgeInstitutionalAddendum(addendumId) {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        fetch(`/api/v1/bids/addenda/${addendumId}/acknowledge`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success' && bidId) {
+                    _loadInstitutionalDocsAndAddenda(bidId);
+                } else {
+                    alert(data.message || 'Could not acknowledge addendum.');
+                }
+            });
+    }
+
+    function updateInstitutionalBidStatus() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const newStatus = document.getElementById('inst-hub-status-select')?.value;
+        if (!bidId || !newStatus) return;
+        fetch(`/api/v1/institutional-bids/${bidId}/update`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    window.location.reload();
+                } else {
+                    alert(data.message || 'Could not update bid stage.');
+                }
+            });
+    }
+
+    function runInstitutionalBidEstimate() {
+        const sqft = parseFloat(document.getElementById('inst-est-sqft')?.value || '25000');
+        const sites = parseInt(document.getElementById('inst-est-sites')?.value || '1', 10);
+        const term = parseInt(document.getElementById('inst-est-term')?.value || '24', 10);
+        const weeklyHrs = parseFloat(document.getElementById('inst-est-weekly-hrs')?.value || '40');
+        const wage = parseFloat(document.getElementById('inst-est-wage')?.value || '16.50');
+        const marginPct = parseFloat(document.getElementById('inst-est-margin')?.value || '18') / 100.0;
+        const fbEl = document.getElementById('inst-est-feedback');
+
+        if (fbEl) {
+            fbEl.style.color = '#475569';
+            fbEl.textContent = 'Calculating institutional bid price...';
+        }
+        fetch('/api/v1/bids/estimate', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tier: 'institutional',
+                cleanable_sqft: sqft,
+                num_facilities: sites,
+                term_months: term,
+                weekly_hours: weeklyHrs,
+                base_hourly_rate: wage,
+                target_margin: marginPct
+            })
+        })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status !== 'success' || !res.data) {
+                    if (fbEl) {
+                        fbEl.style.color = '#991b1b';
+                        fbEl.textContent = res.message || 'Estimate failed.';
+                    }
+                    return;
+                }
+                const d = res.data;
+                const triad = d.negotiation_triad || {};
+                const cluster = d.pricing_cluster_totals || {};
+                const monthly = Number(
+                    triad.published_submittal_monthly
+                    || cluster.published_monthly
+                    || d.recommended_monthly
+                    || 0
+                );
+                const annual = Number(
+                    triad.published_submittal_annual
+                    || cluster.published_annual
+                    || d.annual_submittal
+                    || (monthly * 12)
+                );
+                const total = Number(
+                    triad.published_contract_total
+                    || cluster.published_contract_total
+                    || d.total_contract_value
+                    || d.contract_total_value
+                    || (monthly * term)
+                );
+                const floor = Number(
+                    triad.walkaway_floor_monthly
+                    || cluster.walkaway_floor_monthly
+                    || d.walkaway_monthly
+                    || 0
+                );
+                _instHubLastEstimate = {
+                    cleanable_sqft: sqft,
+                    facilities_count: sites,
+                    contract_term_months: term,
+                    monthly_base_rate: Number(monthly.toFixed(2)),
+                    annual_base_rate: Number(annual.toFixed(2)),
+                    hwb_bid_total: Number(total.toFixed(2))
+                };
+                const fmt = n => `$${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                document.getElementById('inst-est-out-monthly').textContent = fmt(monthly);
+                document.getElementById('inst-est-out-annual').textContent = fmt(annual);
+                document.getElementById('inst-est-out-total').textContent = fmt(total);
+                document.getElementById('inst-est-out-floor').textContent = fmt(floor);
+                document.getElementById('inst-est-output').style.display = 'block';
+                if (fbEl) fbEl.textContent = '';
+            })
+            .catch(() => {
+                if (fbEl) {
+                    fbEl.style.color = '#991b1b';
+                    fbEl.textContent = 'Could not reach pricing engine.';
+                }
+            });
+    }
+
+    function saveInstitutionalBidEstimate() {
+        const bidId = document.getElementById('inst-hub-bid-id')?.value;
+        const fbEl = document.getElementById('inst-est-feedback');
+        if (!bidId || !_instHubLastEstimate) return;
+        fetch(`/api/v1/institutional-bids/${bidId}/update`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ..._instHubLastEstimate,
+                status: 'In Progress — Preparing Bid'
+            })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    if (fbEl) {
+                        fbEl.style.color = '#047857';
+                        fbEl.textContent = 'Estimate saved and moved to In Progress.';
+                    }
+                    setTimeout(() => window.location.reload(), 650);
+                } else if (fbEl) {
+                    fbEl.style.color = '#991b1b';
+                    fbEl.textContent = data.message || 'Save failed.';
+                }
+            });
+    }
+
+    function syncInstitutionalPortals(btnEl) {
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = 'Syncing Portals...';
+        }
+        fetch('/api/v1/institutional-bids/sync-portals', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    window.location.reload();
+                } else {
+                    alert(data.message || 'Portal sync failed.');
+                }
+            })
+            .catch(() => alert('Could not reach portal sync service.'))
+            .finally(() => {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = 'Sync Live Portals';
+                }
+            });
+    }
+
+    window.openInstitutionalBidHub = openInstitutionalBidHub;
+    window.switchInstHubTab = switchInstHubTab;
+    window.rerunInstitutionalAiReview = rerunInstitutionalAiReview;
+    window.acknowledgeInstitutionalAddendum = acknowledgeInstitutionalAddendum;
+    window.updateInstitutionalBidStatus = updateInstitutionalBidStatus;
+    window.runInstitutionalBidEstimate = runInstitutionalBidEstimate;
+    window.saveInstitutionalBidEstimate = saveInstitutionalBidEstimate;
+    window.syncInstitutionalPortals = syncInstitutionalPortals;
+    window.startInstitutionalBidding = startInstitutionalBidding;
+    window.toggleInstChecklistItem = toggleInstChecklistItem;
+    window.addCustomInstChecklistItem = addCustomInstChecklistItem;
+    window.useSuggestedInstRfi = useSuggestedInstRfi;
+    window.submitInstRfi = submitInstRfi;
+    window.generateInstBidPackage = generateInstBidPackage;
+    window.submitFinalInstitutionalBid = submitFinalInstitutionalBid;
+    window.stageInstOpenRecordsDebrief = stageInstOpenRecordsDebrief;
+
 
 
