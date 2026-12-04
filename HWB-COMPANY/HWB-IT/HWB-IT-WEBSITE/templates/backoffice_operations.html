@@ -314,6 +314,9 @@
                             {% if request.args.get('m_and_a') == 'true' %}
                             <input type="hidden" name="m_and_a" value="true">
                             {% endif %}
+                            {% if request.args.get('segment') %}
+                            <input type="hidden" name="segment" value="{{ request.args.get('segment') }}">
+                            {% endif %}
                             {% if request.args.get('duplicates_only') == 'true' %}
                             <input type="hidden" name="duplicates_only" value="true">
                             {% endif %}
@@ -369,10 +372,13 @@
                             <button type="button" onclick="toggleLeadFilter('m_and_a', 'true')" style="display: inline-flex; align-items: center; gap: 0.4rem; background: {% if request.args.get('m_and_a') == 'true' %}#fefce8{% else %}var(--white){% endif %}; border: 1px solid {% if request.args.get('m_and_a') == 'true' %}#eab308{% else %}var(--slate-300){% endif %}; padding: 0 0.75rem; border-radius: 6px; height: 36px; cursor: pointer; user-select: none;" title="Filter large facilities with big student capacity (200+ kids)">
                                 <span style="font-size: 0.72rem; font-weight: 800; color: {% if request.args.get('m_and_a') == 'true' %}#854d0e{% else %}var(--slate-700){% endif %}; text-transform: uppercase;">🎯 M&A Targets</span>
                             </button>
+                            <button type="button" onclick="toggleLeadFilter('segment', 'charter_schools')" style="display: inline-flex; align-items: center; gap: 0.4rem; background: {% if request.args.get('segment') == 'charter_schools' %}#ecfdf5{% else %}var(--white){% endif %}; border: 1px solid {% if request.args.get('segment') == 'charter_schools' %}#10b981{% else %}var(--slate-300){% endif %}; padding: 0 0.75rem; border-radius: 6px; height: 36px; cursor: pointer; user-select: none;" title="Filter verified Public Charter School campuses only">
+                                <span style="font-size: 0.72rem; font-weight: 800; color: {% if request.args.get('segment') == 'charter_schools' %}#047857{% else %}var(--slate-700){% endif %}; text-transform: uppercase;">🏫 Charter Schools ({{ charter_schools_count | default(0) }})</span>
+                            </button>
                             <button type="button" onclick="toggleLeadFilter('duplicates_only', 'true')" style="display: inline-flex; align-items: center; gap: 0.4rem; background: {% if request.args.get('duplicates_only') == 'true' %}#fff7ed{% else %}var(--white){% endif %}; border: 1px solid {% if request.args.get('duplicates_only') == 'true' %}#f97316{% else %}var(--slate-300){% endif %}; padding: 0 0.75rem; border-radius: 6px; height: 36px; cursor: pointer; user-select: none;" title="Show possible duplicate records with matching phone or address">
                                 <span style="font-size: 0.72rem; font-weight: 800; color: {% if request.args.get('duplicates_only') == 'true' %}#c2410c{% else %}var(--slate-700){% endif %}; text-transform: uppercase;">⚠️ Dups ({{ dup_count }})</span>
                             </button>
-                            {% if search_q or request.args.get('owner_id') or request.args.get('worked_today') == 'true' or request.args.get('m_and_a') == 'true' or request.args.get('duplicates_only') == 'true' or request.args.get('campaign_filter') or request.args.get('followup_filter') or request.args.get('active_only') == 'true' %}
+                            {% if search_q or request.args.get('owner_id') or request.args.get('worked_today') == 'true' or request.args.get('m_and_a') == 'true' or request.args.get('segment') or request.args.get('duplicates_only') == 'true' or request.args.get('campaign_filter') or request.args.get('followup_filter') or request.args.get('active_only') == 'true' %}
                             <a href="{{ url_for('admin_operations', view='leads') }}" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 0.75rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: var(--slate-500); display: inline-flex; align-items: center; gap: 0.3rem;" title="Reset all search terms and status filters back to standard view">
                                 <i class="fas fa-times-circle" style="font-size: 0.75rem;"></i> Clear
                             </a>
@@ -895,12 +901,12 @@
                     <div style="display: flex; gap: 0.75rem;">
                         {% if active_view == 'leads' %}
                             {% if page > 1 %}
-                            <a href="{{ url_for('admin_operations', view='leads', page=page-1, q=search_q, owner_id=request.args.get('owner_id'), sort=sort_by, dir=sort_dir, active_only=request.args.get('active_only'), worked_today=request.args.get('worked_today'), campaign_filter=request.args.get('campaign_filter'), m_and_a=request.args.get('m_and_a'), duplicates_only=request.args.get('duplicates_only')) }}" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 1.25rem; font-size: 0.75rem; border-radius: 6px;">
+                            <a href="{{ url_for('admin_operations', view='leads', page=page-1, q=search_q, owner_id=request.args.get('owner_id'), sort=sort_by, dir=sort_dir, active_only=request.args.get('active_only'), worked_today=request.args.get('worked_today'), campaign_filter=request.args.get('campaign_filter'), m_and_a=request.args.get('m_and_a'), segment=request.args.get('segment'), duplicates_only=request.args.get('duplicates_only')) }}" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 1.25rem; font-size: 0.75rem; border-radius: 6px;">
                                 <i class="fas fa-chevron-left" style="margin-right: 0.5rem;"></i> Previous
                             </a>
                             {% endif %}
                             {% if page < total_pages %}
-                            <a href="{{ url_for('admin_operations', view='leads', page=page+1, q=search_q, owner_id=request.args.get('owner_id'), sort=sort_by, dir=sort_dir, active_only=request.args.get('active_only'), worked_today=request.args.get('worked_today'), campaign_filter=request.args.get('campaign_filter'), m_and_a=request.args.get('m_and_a'), duplicates_only=request.args.get('duplicates_only')) }}" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 1.25rem; font-size: 0.75rem; border-radius: 6px;">
+                            <a href="{{ url_for('admin_operations', view='leads', page=page+1, q=search_q, owner_id=request.args.get('owner_id'), sort=sort_by, dir=sort_dir, active_only=request.args.get('active_only'), worked_today=request.args.get('worked_today'), campaign_filter=request.args.get('campaign_filter'), m_and_a=request.args.get('m_and_a'), segment=request.args.get('segment'), duplicates_only=request.args.get('duplicates_only')) }}" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 1.25rem; font-size: 0.75rem; border-radius: 6px;">
                                 Next <i class="fas fa-chevron-right" style="margin-left: 0.5rem;"></i>
                             </a>
                             {% endif %}
@@ -2154,19 +2160,19 @@
                 {% set ns_inst.total_sqft = ns_inst.total_sqft + (ib.cleanable_sqft or 0) %}
             {% endfor %}
 
-            <!-- Institutional Pipeline Metrics Header -->
+            <!-- Institutional Pipeline Metrics Header (Clickable KPI Cards — BUG-197) -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
-                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #059669; background: #ffffff;">
+                <a href="{{ url_for('admin_operations', view='institutional_bids', inst_tab='live_open') }}" class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #059669; background: #ffffff; text-decoration: none; display: block; cursor: pointer; margin-bottom: 0;" title="Filter to Live Open Bids">
                     <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">Live Open Bids</div>
                     <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ inst_tab_counts.live_open }} <span style="font-size: 0.82rem; font-weight: 600; color: #059669;">({{ inst_tab_counts.strong_go }} Strong Go)</span></div>
                     <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.25rem;">Texas ESBD, SAM.gov &amp; Cooperative Portals</div>
-                </div>
-                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #4f46e5; background: #ffffff;">
+                </a>
+                <a href="{{ url_for('admin_operations', view='institutional_bids', inst_tab='in_progress') }}" class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #4f46e5; background: #ffffff; text-decoration: none; display: block; cursor: pointer; margin-bottom: 0;" title="Filter to In Progress Pursuits">
                     <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">In Progress Pursuits</div>
                     <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ inst_tab_counts.in_progress }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--slate-400);">Active Bids</span></div>
                     <div style="font-size: 0.72rem; color: #4f46e5; font-weight: 600; margin-top: 0.25rem;">{{ inst_tab_counts.incumbent }} Incumbent Watchlist &bull; {{ inst_tab_counts.closed }} Archived</div>
-                </div>
-                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #0284c7; background: #ffffff;">
+                </a>
+                <a href="{{ url_for('admin_operations', view='institutional_bids', inst_tab='all') }}#inst-bids-table-card" class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid #0284c7; background: #ffffff; text-decoration: none; display: block; cursor: pointer; margin-bottom: 0;" title="View All Records with Cloud Documents & Addenda">
                     <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">Cloud Documents &amp; Addenda</div>
                     <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ inst_tab_counts.cloud_docs_total }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--slate-400);">Saved Files</span></div>
                     <div style="font-size: 0.72rem; font-weight: 700; margin-top: 0.25rem; color: {% if inst_tab_counts.unack_addenda_total > 0 %}#b45309{% else %}#059669{% endif %};">
@@ -2176,8 +2182,8 @@
                         All Addenda Reviewed
                         {% endif %}
                     </div>
-                </div>
-                <div class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid {% if bid_compliance_packet.action_needed_count > 0 %}#d97706{% else %}#059669{% endif %}; background: #ffffff;">
+                </a>
+                <button type="button" onclick="(function(){var d=document.getElementById('hwb-bid-packet-checklist');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'nearest'});}})()" class="isc-card" style="padding: 1.1rem 1.25rem; border-left: 4px solid {% if bid_compliance_packet.action_needed_count > 0 %}#d97706{% else %}#059669{% endif %}; background: #ffffff; text-align: left; cursor: pointer; margin-bottom: 0; width: 100%; font-family: inherit;" title="Open HWB Reusable Standard Bid Packet Checklist">
                     <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500); letter-spacing: 0.04em;">Standard Bid Packet</div>
                     <div style="font-size: 1.65rem; font-weight: 800; color: var(--slate-900); margin-top: 0.2rem;">{{ bid_compliance_packet.ready_count }}/{{ bid_compliance_packet.total_count }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--slate-400);">Ready</span></div>
                     <div style="font-size: 0.72rem; font-weight: 600; margin-top: 0.25rem; color: {% if bid_compliance_packet.action_needed_count > 0 %}#b45309{% else %}#059669{% endif %};">
@@ -2187,12 +2193,12 @@
                         All Core Documents Current
                         {% endif %}
                     </div>
-                </div>
+                </button>
             </div>
 
             <!-- HWB Reusable Standard Bid Compliance Packet Strip -->
             {% if bid_compliance_packet and bid_compliance_packet['items'] %}
-            <details class="isc-card" style="padding: 0.85rem 1.15rem; margin-bottom: 1.25rem; background: #ffffff; border: 1px solid var(--slate-200);">
+            <details id="hwb-bid-packet-checklist" class="isc-card" style="padding: 0.85rem 1.15rem; margin-bottom: 1.25rem; background: #ffffff; border: 1px solid var(--slate-200);">
                 <summary style="cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 0.6rem;">
                         <span style="font-size: 0.82rem; font-weight: 800; color: var(--slate-900);">HWB Reusable Bid Packet Checklist</span>
@@ -2222,7 +2228,7 @@
             {% endif %}
 
             <!-- Main Institutional Data Card -->
-            <div class="isc-card fluid-data">
+            <div id="inst-bids-table-card" class="isc-card fluid-data">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
                     <div>
                         <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--slate-900); margin: 0;">
@@ -2233,7 +2239,7 @@
                         </p>
                     </div>
                     <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
-                        <form method="GET" action="{{ url_for('admin_operations') }}" style="display: flex; gap: 0.45rem; margin: 0; align-items: center;">
+                        <form method="GET" action="{{ url_for('admin_operations') }}" style="display: flex; gap: 0.45rem; margin: 0; align-items: center; flex-wrap: wrap;">
                             <input type="hidden" name="view" value="institutional_bids">
                             <input type="hidden" name="inst_tab" value="{{ inst_tab }}">
                             <div style="position: relative;">
@@ -2244,6 +2250,9 @@
                             <button type="submit" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 0.9rem; font-size: 0.78rem; border-radius: 6px;" aria-label="Search Institutional Bids">Search</button>
                         </form>
                         {% if current_user.role in ['Executive', 'Admin'] or (current_user.has_permission and current_user.has_permission('bids', 'edit')) %}
+                        <button type="button" onclick="openAddForm('institutional_bid')" class="isc-btn isc-btn-primary" style="height: 36px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: #4338ca; border-color: #4338ca;">
+                            + New Institutional Bid
+                        </button>
                         <button type="button" onclick="syncInstitutionalPortals(this)" class="isc-btn isc-btn-outline" style="height: 36px; padding: 0 0.9rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px; color: #0369a1; border-color: #bae6fd; background: #f0f9ff;">
                             Sync Live Portals
                         </button>
@@ -2258,6 +2267,7 @@
                         ('in_progress', 'In Progress', inst_tab_counts.in_progress),
                         ('incumbent', 'Incumbent Watchlist', inst_tab_counts.incumbent),
                         ('closed', 'Closed / Expired', inst_tab_counts.closed),
+                        ('cooperatives', 'Purchasing Cooperatives', inst_tab_counts.cooperatives),
                         ('all', 'All Records', inst_tab_counts.all)
                     ] %}
                     {% for tab_key, tab_label, tab_cnt in inst_tabs %}
@@ -2270,8 +2280,65 @@
                     {% endfor %}
                 </div>
 
+                {% if inst_tab == 'cooperatives' %}
+                <!-- Purchasing Cooperatives Registry (#cooperatives — BUG-197 Track 4) -->
+                <div id="cooperatives" style="overflow-x: auto; max-width: 100%;">
+                    <table class="sigma-table" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.82rem;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 1.5px solid var(--slate-200); text-align: left;">
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Cooperative &amp; Code</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Sponsoring Agency &amp; Jurisdiction</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">Custodial Category</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase;">HWB Status</th>
+                                <th style="padding: 0.75rem 0.9rem; font-weight: 700; color: var(--slate-600); font-size: 0.72rem; text-transform: uppercase; text-align: right;">Portal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for coop in purchasing_cooperatives %}
+                            <tr style="border-bottom: 1px solid var(--slate-100);">
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top;">
+                                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                        <span class="sigma-id-badge" style="background: #0f172a; color: #fbbf24; font-family: monospace; font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 4px;">{{ coop.coop_code }}</span>
+                                        <span style="font-weight: 800; color: var(--slate-900);">{{ coop.coop_name }}</span>
+                                    </div>
+                                    {% if coop.notes %}
+                                    <div style="font-size: 0.73rem; color: var(--slate-500); margin-top: 0.3rem; line-height: 1.4;">{{ coop.notes }}</div>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top;">
+                                    <div style="font-weight: 700; color: var(--slate-800);">{{ coop.sponsoring_agency }}</div>
+                                    <div style="font-size: 0.72rem; color: var(--slate-500); margin-top: 0.2rem;">{{ coop.jurisdiction }}{% if coop.bid_portal_type %} &bull; {{ coop.bid_portal_type }}{% endif %}</div>
+                                </td>
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top; color: var(--slate-700); font-weight: 600;">
+                                    {{ coop.custodial_category or 'Custodial & Facility Services' }}
+                                </td>
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top;">
+                                    <span class="isc-badge" style="background: {% if 'active' in (coop.active_hwb_status or '')|lower or 'award' in (coop.active_hwb_status or '')|lower %}#dcfce7; color: #166534; border: 1px solid #86efac{% else %}#fef3c7; color: #92400e; border: 1px solid #fde68a{% endif %}; font-size: 0.7rem; font-weight: 800; padding: 0.18rem 0.55rem; border-radius: 6px; display: inline-block;">
+                                        {{ coop.active_hwb_status or 'Prospective' }}
+                                    </span>
+                                    {% if coop.hwb_contract_number %}
+                                    <div style="font-size: 0.72rem; font-weight: 700; color: #047857; margin-top: 0.25rem;">Contract: {{ coop.hwb_contract_number }}</div>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: top; text-align: right;">
+                                    {% if coop.portal_url %}
+                                    <a href="{{ coop.portal_url }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.75rem; font-size: 0.74rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none;">
+                                        <i class="fas fa-external-link-alt" style="margin-right: 0.35rem;"></i> Open Portal
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--slate-400);">No purchasing cooperatives matched your search.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
                 <!-- Table Container -->
-                <div style="overflow-x: auto;">
+                <div style="overflow-x: auto; max-width: 100%;">
                     <table class="sigma-table" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.82rem;">
                         <thead>
                             <tr style="background: #f8fafc; border-bottom: 1.5px solid var(--slate-200); text-align: left;">
@@ -2296,7 +2363,7 @@
                                             IB-#{{ "%03d"|format(ib.id) }} <i class="far fa-copy"></i>
                                         </span>
                                         <span style="font-weight: 800; color: var(--brand); font-size: 0.84rem;">
-                                            {{ ib.solicitation_number }}
+                                            {{ (ib.solicitation_number or '')|trim('-')|trim }}
                                         </span>
                                     </div>
                                     <div style="font-weight: 700; color: var(--slate-800); margin-top: 0.2rem;">
@@ -2426,12 +2493,12 @@
                                             </a>
                                             {% endif %}
                                             {% if ib.bid_sheet_path %}
-                                            <a href="/api/v1/bids/download-file?path={{ ib.bid_sheet_path }}&download=1" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #047857;">
+                                            <a href="/api/v1/bids/download-file?path={{ ib.bid_sheet_path|urlencode }}&amp;bid_id={{ ib.id }}&amp;download=1" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #047857;">
                                                 Bid Sheet (.xlsx)
                                             </a>
                                             {% endif %}
                                             {% if ib.dossier_path %}
-                                            <a href="/api/v1/bids/download-file?path={{ ib.dossier_path }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #0284c7;">
+                                            <a href="/api/v1/bids/download-file?path={{ ib.dossier_path|urlencode }}&amp;bid_id={{ ib.id }}" target="_blank" rel="noopener noreferrer" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.65rem; font-size: 0.72rem; border-radius: 6px; display: inline-flex; align-items: center; text-decoration: none; color: #0284c7;">
                                                 Site Walk Report
                                             </a>
                                             {% endif %}
@@ -2459,11 +2526,16 @@
                         </tbody>
                     </table>
                 </div>
+                {% endif %}
 
                 <!-- Footer Pagination -->
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 0 0 0; border-top: 1px solid var(--slate-200); margin-top: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 0 0 0; border-top: 1px solid var(--slate-200); margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
                     <div style="font-size: 0.8rem; font-weight: 600; color: var(--slate-500);">
+                        {% if inst_tab == 'cooperatives' %}
+                        Showing {{ purchasing_cooperatives|length }} of {{ inst_tab_counts.cooperatives }} tracked Purchasing Cooperatives
+                        {% else %}
                         Showing {{ institutional_bids|length }} of {{ inst_bids_count }} records in current tab ({{ inst_tab_counts.all }} total)
+                        {% endif %}
                     </div>
                     <div style="display: flex; gap: 0.5rem;">
                         <a href="{{ url_for('admin_operations', view='institutional_bids', inst_tab='live_open') }}" class="isc-btn isc-btn-outline" style="height: 32px; padding: 0 0.85rem; font-size: 0.75rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center;">
@@ -2472,6 +2544,11 @@
                     </div>
                 </div>
             </div>
+            <script>
+            if (window.location.hash === '#cooperatives' && !window.location.search.includes('inst_tab=cooperatives')) {
+                window.location.replace('{{ url_for("admin_operations", view="institutional_bids", inst_tab="cooperatives") }}');
+            }
+            </script>
 
             <!-- Safe Embedded Bid Index for Institutional Review & Estimator Modal -->
             <script id="institutional-bids-data" type="application/json">
@@ -8243,6 +8320,94 @@
             <div style="grid-column: span 2; display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem;">
                 <button type="button" onclick="closeModal('modal-add-bid')" class="isc-btn isc-btn-outline" style="height: 38px; padding: 0 1.25rem; font-size: 0.8rem;" aria-label="Close Add Bid Modal">Cancel</button>
                 <button type="submit" class="isc-btn isc-btn-primary" style="height: 38px; padding: 0 1.5rem; font-size: 0.8rem; font-weight: 800;">Save Subcontract Bid</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Add New Institutional / Public Sector Bid (BUG-197 Track 3) -->
+<div id="modal-add-institutional-bid" class="isc-modal-overlay" style="display:none;">
+    <div class="isc-modal" style="max-width: 760px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--slate-100); padding-bottom: 1rem;">
+            <h2 style="font-weight: 900; font-size: 1.35rem; color: var(--slate-900); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fas fa-landmark" style="color: #4f46e5;"></i> New Institutional Solicitation Bid
+            </h2>
+            <button type="button" onclick="closeModal('modal-add-institutional-bid')" style="background: var(--slate-50); border: 1px solid var(--slate-200); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; color: var(--slate-500);" aria-label="Close New Institutional Bid Modal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form id="form-new-institutional-bid" onsubmit="createNewInstitutionalBid(event)" class="sigma-form-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-agency" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Agency / Entity Name *</label>
+                <input id="inst-bid-agency" type="text" name="agency_name" required placeholder="E.g., Frisco ISD, City of Plano, NTTA" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+            </div>
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-solnum" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Solicitation Number *</label>
+                <input id="inst-bid-solnum" type="text" name="solicitation_number" required placeholder="E.g., RFP-888-2026-05-32" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+            </div>
+            <div style="grid-column: span 2;">
+                <label for="inst-bid-title" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Solicitation Title *</label>
+                <input id="inst-bid-title" type="text" name="title" required placeholder="E.g., District-Wide Custodial & Floor Care Services" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+            </div>
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-portal" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Portal / Source</label>
+                <select id="inst-bid-portal" name="portal_name" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; background: #fff; box-sizing: border-box;">
+                    <option value="Texas ESBD">Texas ESBD</option>
+                    <option value="SAM.gov">SAM.gov (Federal)</option>
+                    <option value="Bonfire">Bonfire Procurement</option>
+                    <option value="IonWave">IonWave (ISD / Municipal)</option>
+                    <option value="TIPS Cooperative">TIPS Cooperative</option>
+                    <option value="BuyBoard">BuyBoard Cooperative</option>
+                    <option value="Direct Agency Portal">Direct Agency Portal</option>
+                </select>
+            </div>
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-sector" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Public Sector Category</label>
+                <select id="inst-bid-sector" name="sector" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; background: #fff; box-sizing: border-box;">
+                    <option value="ISD / K-12 Education">ISD / K-12 Education</option>
+                    <option value="Municipal / City">Municipal / City</option>
+                    <option value="Higher Education">Higher Education</option>
+                    <option value="Public Authority">Public Authority</option>
+                    <option value="State Agency">State Agency</option>
+                    <option value="Federal">Federal</option>
+                    <option value="Purchasing Cooperative">Purchasing Cooperative</option>
+                </select>
+            </div>
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-due" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Bid Due Date &amp; Time</label>
+                <input id="inst-bid-due" type="datetime-local" name="bid_due_date" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+            </div>
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-status" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Stage / Track</label>
+                <select id="inst-bid-status" name="status" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; background: #fff; box-sizing: border-box;">
+                    <option value="Active Solicitation" selected>Live Open — Active Solicitation</option>
+                    <option value="Opportunity Scouting">Live Open — Opportunity Scouting</option>
+                    <option value="In Progress / Pricing">In Progress — Pricing &amp; Takeoff</option>
+                    <option value="Proposal Submitted">In Progress — Proposal Submitted</option>
+                    <option value="Incumbent Watchlist">Incumbent Watchlist</option>
+                </select>
+            </div>
+            <div style="grid-column: span 1;">
+                <label for="inst-bid-url" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Solicitation / Portal URL</label>
+                <input id="inst-bid-url" type="url" name="rfp_url" placeholder="https://..." style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+            </div>
+            <div style="grid-column: span 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                <div>
+                    <label for="inst-bid-sqft" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Cleanable SF</label>
+                    <input id="inst-bid-sqft" type="number" name="cleanable_sqft" placeholder="85000" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+                </div>
+                <div>
+                    <label for="inst-bid-term" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Term (Months)</label>
+                    <input id="inst-bid-term" type="number" name="contract_term_months" value="24" min="1" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;">
+                </div>
+            </div>
+            <div style="grid-column: span 2;">
+                <label for="inst-bid-notes" style="font-size: 0.75rem; font-weight: 700; color: var(--slate-600); display: block; margin-bottom: 0.25rem;">Procurement Officer, Scope &amp; Strategy Notes</label>
+                <textarea id="inst-bid-notes" name="notes" rows="2" placeholder="Pre-bid walk date, HUB/MBE goals, incumbent notes, bonding or insurance requirements..." style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.82rem; box-sizing: border-box;"></textarea>
+            </div>
+            <div style="grid-column: span 2; display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem;">
+                <button type="button" onclick="closeModal('modal-add-institutional-bid')" class="isc-btn isc-btn-outline" style="height: 38px; padding: 0 1.25rem; font-size: 0.8rem;" aria-label="Close New Institutional Bid Modal">Cancel</button>
+                <button type="submit" class="isc-btn isc-btn-primary" style="height: 38px; padding: 0 1.5rem; font-size: 0.8rem; font-weight: 800; background: #4338ca; border-color: #4338ca;">Save Institutional Bid</button>
             </div>
         </form>
     </div>

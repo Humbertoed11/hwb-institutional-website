@@ -201,9 +201,17 @@ def sync_daycares(force: bool = False) -> bool:
                 SELECT id, capacity, phone, email, director, address, process_id,
                        status, commercial_status, is_dnc, sqf, estimated_annual_value
                 FROM "Leads"
-                WHERE process_id = %s OR (LOWER(center_name) = LOWER(%s) AND LOWER(address) = LOWER(%s))
+                WHERE process_id = %s
+                   OR (
+                       LOWER(TRIM(COALESCE(center_name, ''))) = LOWER(TRIM(%s))
+                       AND LOWER(TRIM(COALESCE(address, ''))) = LOWER(TRIM(%s))
+                       AND (
+                           LOWER(TRIM(COALESCE(city, ''))) = LOWER(TRIM(%s))
+                           OR COALESCE(TRIM(city), '') = ''
+                       )
+                   )
                 LIMIT 1;
-            """, (process_id, center_name, address))
+            """, (process_id, center_name, address, city))
             row = cur.fetchone()
 
             if row:
@@ -235,57 +243,69 @@ def sync_daycares(force: bool = False) -> bool:
                 if needs_update:
                     new_status = "NEW" if reopen_needed else (db_status or "NEW")
                     new_comm_status = "Active Commercial" if reopen_needed else (db_comm_status or "Active Commercial")
-                    cur.execute("""
-                        UPDATE "Leads"
-                        SET capacity = %s,
-                            phone = COALESCE(%s, phone),
-                            email = COALESCE(%s, email),
-                            director = COALESCE(NULLIF(%s, ''), director),
-                            address = %s,
-                            city = COALESCE(NULLIF(%s, ''), city),
-                            county = COALESCE(NULLIF(%s, ''), county),
-                            zipcode = COALESCE(NULLIF(%s, ''), zipcode),
-                            process_id = %s,
-                            industry = %s,
-                            facility_type = %s,
-                            sqf = %s,
-                            estimated_annual_value = %s,
-                            acquisition_tier = %s,
-                            status = %s,
-                            commercial_status = %s,
-                            is_commercial = CASE WHEN COALESCE(is_dnc, FALSE) = TRUE THEN is_commercial ELSE TRUE END,
-                            updated_at = CURRENT_DATE
-                        WHERE id = %s;
-                    """, (
-                        capacity, phone, merged_email, director, address, city, county, zipcode,
-                        process_id, classification.industry, classification.facility_type,
-                        econ["sqf"], econ["estimated_annual_value"], econ["acquisition_tier"],
-                        new_status, new_comm_status, lead_id
-                    ))
-                    if reopen_needed:
-                        reopened_count += 1
+                    try:
+                        cur.execute("SAVEPOINT sp_lead_upd;")
                         cur.execute("""
-                            INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
-                            VALUES (%s, 'Lead', 'Registry Re-Activation', %s);
-                        """, (lead_id, f"Texas HHS permit ({process_id}) verified active again (operation_status='Y'). Facility automatically reopened."))
-                    else:
-                        updated_count += 1
+                            UPDATE "Leads"
+                            SET capacity = %s,
+                                phone = COALESCE(%s, phone),
+                                email = COALESCE(%s, email),
+                                director = COALESCE(NULLIF(%s, ''), director),
+                                address = %s,
+                                city = COALESCE(NULLIF(%s, ''), city),
+                                county = COALESCE(NULLIF(%s, ''), county),
+                                zipcode = COALESCE(NULLIF(%s, ''), zipcode),
+                                process_id = %s,
+                                industry = %s,
+                                facility_type = %s,
+                                sqf = %s,
+                                estimated_annual_value = %s,
+                                acquisition_tier = %s,
+                                status = %s,
+                                commercial_status = %s,
+                                is_commercial = CASE WHEN COALESCE(is_dnc, FALSE) = TRUE THEN is_commercial ELSE TRUE END,
+                                updated_at = CURRENT_DATE
+                            WHERE id = %s;
+                        """, (
+                            capacity, phone, merged_email, director, address, city, county, zipcode,
+                            process_id, classification.industry, classification.facility_type,
+                            econ["sqf"], econ["estimated_annual_value"], econ["acquisition_tier"],
+                            new_status, new_comm_status, lead_id
+                        ))
+                        cur.execute("RELEASE SAVEPOINT sp_lead_upd;")
+                        if reopen_needed:
+                            reopened_count += 1
+                            cur.execute("""
+                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description)
+                                VALUES (%s, 'Lead', 'Registry Re-Activation', %s);
+                            """, (lead_id, f"Texas HHS permit ({process_id}) verified active again (operation_status='Y'). Facility automatically reopened."))
+                        else:
+                            updated_count += 1
+                    except psycopg2.IntegrityError:
+                        cur.execute("ROLLBACK TO SAVEPOINT sp_lead_upd;")
+                        skipped_count += 1
                 else:
                     skipped_count += 1
             else:
-                cur.execute("""
-                    INSERT INTO "Leads" (
-                        center_name, phone, email, address, county, zipcode, director, capacity, city, state,
-                        industry, facility_type, sqf, estimated_annual_value, acquisition_tier,
-                        is_commercial, commercial_status, input_date, status, is_converted, lead_source, process_id, updated_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'Active Commercial', CURRENT_DATE, 'NEW', FALSE, %s, %s, CURRENT_DATE);
-                """, (
-                    center_name, phone, api_email, address, county, zipcode, director, capacity, city, state,
-                    classification.industry, classification.facility_type,
-                    econ["sqf"], econ["estimated_annual_value"], econ["acquisition_tier"],
-                    classification.normalized_lead_source, process_id
-                ))
-                new_count += 1
+                try:
+                    cur.execute("SAVEPOINT sp_lead_ins;")
+                    cur.execute("""
+                        INSERT INTO "Leads" (
+                            center_name, phone, email, address, county, zipcode, director, capacity, city, state,
+                            industry, facility_type, sqf, estimated_annual_value, acquisition_tier,
+                            is_commercial, commercial_status, input_date, status, is_converted, lead_source, process_id, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'Active Commercial', CURRENT_DATE, 'NEW', FALSE, %s, %s, CURRENT_DATE);
+                    """, (
+                        center_name, phone, api_email, address, county, zipcode, director, capacity, city, state,
+                        classification.industry, classification.facility_type,
+                        econ["sqf"], econ["estimated_annual_value"], econ["acquisition_tier"],
+                        classification.normalized_lead_source, process_id
+                    ))
+                    cur.execute("RELEASE SAVEPOINT sp_lead_ins;")
+                    new_count += 1
+                except psycopg2.IntegrityError:
+                    cur.execute("ROLLBACK TO SAVEPOINT sp_lead_ins;")
+                    skipped_count += 1
 
         # =========================================================================
         # 3. 4-SAFEGUARD PERMANENT CLOSURE RECONCILIATION ENGINE
@@ -369,13 +389,18 @@ def sync_daycares(force: bool = False) -> bool:
         # 4. Log routine status and telemetry
         total_latency = time.time() - start_time
 
-        cur.execute("""
-            INSERT INTO routine_schedule (routine_id, task_type, frequency_seconds, last_run, status)
-            VALUES (%s, %s, %s, CURRENT_TIMESTAMP, %s)
-            ON CONFLICT (routine_id) DO UPDATE SET 
-                last_run = EXCLUDED.last_run, 
-                status = EXCLUDED.status;
-        """, ("daycare_sync", "API Sync", 2592000, "SUCCESS"))
+        try:
+            cur.execute("SAVEPOINT sp_routine_sched;")
+            cur.execute("""
+                INSERT INTO routine_schedule (routine_id, task_type, frequency_seconds, last_run, status)
+                VALUES (%s, %s, %s, CURRENT_TIMESTAMP, %s)
+                ON CONFLICT (routine_id) DO UPDATE SET 
+                    last_run = EXCLUDED.last_run, 
+                    status = EXCLUDED.status;
+            """, ("daycare_sync", "API Sync", 2592000, "SUCCESS"))
+            cur.execute("RELEASE SAVEPOINT sp_routine_sched;")
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT sp_routine_sched;")
 
         activity_msg = (
             f"Daycare API Sync: {new_count} new, {updated_count} updated, "
@@ -413,4 +438,4 @@ def sync_daycares(force: bool = False) -> bool:
 
 if __name__ == "__main__":
     force_flag = "--force" in sys.argv
-    sync_daycares(force=force_flag)
+    raise SystemExit(0 if sync_daycares(force=force_flag) else 1)

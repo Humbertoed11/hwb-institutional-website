@@ -570,14 +570,14 @@ def upsert_sam_opportunities(
                     portal_doc_id, procurement_officer, officer_email, officer_phone,
                     cleanable_sqft, facilities_count, published_budget, hwb_bid_total,
                     monthly_base_rate, annual_base_rate, hourly_porter_rate,
-                    bid_due_date, status, compliance_status, rfp_url, notes, tenant_id
+                    bid_due_date, status, compliance_status, rfp_url, notes
                 ) VALUES (
                     %(solicitation_number)s, %(title)s, %(agency_name)s, %(sector)s,
                     %(portal_name)s, %(portal_doc_id)s, %(procurement_officer)s,
                     %(officer_email)s, %(officer_phone)s,
                     0, 1, 0.00, 0.00, 0.00, 0.00, 0.00,
                     %(bid_due_date)s, %(status)s, %(compliance_status)s,
-                    %(rfp_url)s, %(notes)s, 1
+                    %(rfp_url)s, %(notes)s
                 )
                 ON CONFLICT (solicitation_number) DO UPDATE SET
                     title = EXCLUDED.title,

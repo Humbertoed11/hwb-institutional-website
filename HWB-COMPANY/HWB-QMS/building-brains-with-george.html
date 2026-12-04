@@ -7,7 +7,7 @@
     <!-- 0.0 DOCUMENT CONTROL -->
     <div class="sop-meta">
         <div class="meta-unit"><span class="meta-label">Document ID</span><span class="meta-val">HWB-IT-BOOK-001</span></div>
-        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">18.0.0</span></div>
+        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">19.0.0</span></div>
         <div class="meta-unit"><span class="meta-label">Status</span><span class="meta-val" style="color: #16a34a;">● APPROVED</span></div>
         <div class="meta-unit"><span class="meta-label">Clause</span><span class="meta-val">7.1.6 (Organizational Knowledge)</span></div>
     </div>
@@ -23,11 +23,11 @@
             <tbody>
                 <tr><td><strong>Document Title</strong></td><td><strong>Building HWB Cleaning with George: An Operator's Manual for Cleaning Services, Marketing Automation, and Systems Architecture</strong></td></tr>
                 <tr><td><strong>Document ID</strong></td><td>HWB-IT-BOOK-001</td></tr>
-                <tr><td><strong>Version</strong></td><td>18.0.0</td></tr>
+                <tr><td><strong>Version</strong></td><td>19.0.0</td></tr>
                 <tr><td><strong>Status</strong></td><td>APPROVED</td></tr>
                 <tr><td><strong>Author</strong></td><td>George (Systems Architect)</td></tr>
                 <tr><td><strong>Approved By</strong></td><td>Humberto Dominguez, CEO</td></tr>
-                <tr><td><strong>Date</strong></td><td>11/16/2026</td></tr>
+                <tr><td><strong>Date</strong></td><td>12/01/2026</td></tr>
                 <tr><td><strong>Department</strong></td><td>IT (Information Technology)</td></tr>
             </tbody>
         </table>
@@ -478,6 +478,34 @@
         </p>
 
         <hr />
+        <h2 id="chapter-26">Chapter 26: Branded 2-Tap Walkthrough Scheduling, Video Search Hygiene, Enterprise Institutional Bidding &amp; The Universal 5-Point Bid Audit (11/17/2026 – 12/01/2026)</h2>
+
+        <p><strong>26.1 Corporate Link-Scanner Shield, Branded 15-Minute Walkthrough Scheduler &amp; Unified Campaign Inbox Monitor (<code>BUG-192</code> / Migration <code>058</code> / <code>v5.7.12</code>):</strong>
+        <ul>
+            <li><strong>Two-Step Visible-Browser Click Verification:</strong> Blocked corporate email security scanners (such as the <code>17.8</code>-second hit on <code>Creme de la Creme — McKinney</code>) from inflating click counts or promoting leads on raw server <code>GET</code> requests; reserved <code>walkthroughs_booked</code> strictly for confirmed appointments.</li>
+            <li><strong>HWB Branded 15-Minute 2-Tap Booking Page (<code>/book/&lt;token&gt;</code>):</strong> Replaced external Microsoft Bookings links with an HWB-branded booking page featuring locked read-only school/contact fields, live Microsoft 365 weekday availability with <code>1-hour</code> DFW drive buffers, client-clean <code>.ics</code> calendar invites (zero internal square footage exposed), and instant confirmation receipts.</li>
+            <li><strong>Unified Microsoft 365 Campaign Inbox Monitor:</strong> Upgraded <code>sync_campaign_bounces_from_graph()</code> to classify human replies (<code>REPLIED</code>), staff-change auto-replies, out-of-office responses, opt-outs (<code>Unsubscribed</code>), and hard bounces with message-ID deduplication.</li>
+        </ul>
+        </p>
+
+        <p><strong>26.2 YouTube <code>9:16</code> Shorts Visual Parity, Headless Crawler Contact Gate &amp; 10-Video Sitemap 1.1 (<code>BUG-193</code>–<code>BUG-194</code> / Migration <code>059</code> / <code>v5.7.13</code>–<code>v5.7.15</code>):</strong>
+        <ul>
+            <li><strong>Strict Video Aspect-Ratio Standard (<code>BUG-193</code>):</strong> Locked <code>1080x1920</code> (<code>9:16</code>) covers for vertical Shorts and <code>1280x720</code> (<code>16:9</code>) covers strictly for horizontal videos inside <code>scripts/hwb_video_formatter.py</code>, banning upscaled <code>120x90</code> stills and enforcing visual checks before upload.</li>
+            <li><strong>Headless Crawler Lead Gate (<code>BUG-194</code>):</strong> Blocked automated link-safety bots from creating empty leads via <code>POST /get-quote</code> by requiring a valid email address or 10-digit US phone number on the server, and purged all <code>8</code> blank crawler rows on Live Azure via Migration <code>059</code> (restoring <code>28,224</code> clean active leads).</li>
+            <li><strong>Live Production <code>v5.7.15</code> (<code>ef0b9dd</code>, <code>159/159</code> Certified):</strong> Wired both newly public YouTube Shorts (<code>3QJE65MVOQo</code> into <code>/facilities/corporate-offices</code> and <code>RIbiqEOpDMM</code> into <code>/facilities/daycare-childcare</code>) across <code>/sitemap.xml</code> (<code>10</code> live <code>&lt;video:video&gt;</code> nodes), <code>/llms.txt</code>, and <code>/llms-full.txt</code>.</li>
+        </ul>
+        </p>
+
+        <p><strong>26.3 Enterprise Institutional Bidding Platform (Phases 1–4), Universal 5-Point Bid Audit &amp; Empirical Bid Data Purification (<code>BUG-195</code> / Migration <code>060</code> / <code>12/01/2026</code>):</strong>
+        <ul>
+            <li><strong>Mine-to-Submission Institutional Bid Platform:</strong> Added Migration <code>060</code> (<code>BYTEA</code> cloud document storage in <code>"BidDocuments"</code> + Go/No-Go scoring fields in <code>"InstitutionalBids"</code>), built <code>institutional_bid_intelligence.py</code>, <code>institutional_bid_execution.py</code>, <code>texas_esbd_sync.py</code>, and <code>outlook_portal_bid_monitor.py</code>, and deployed 7 permission-gated routes supporting 1-click Start Bidding, Outlook calendar holds, RFI staging, branded proposal/pricing drafts, pre-submit addendum checks, and Open Records debriefing.</li>
+            <li><strong>Universal 5-Point Bid Audit &amp; Empirical Data Cleanup (<code>BUG-195</code>):</strong> Audited all <code>105</code> historical bids, archived <code>71</code> expired/duplicate rows plus <code>3</code> duplicate City of Irving addendum alerts, purged <code>5</code> unverified GC photo defaults and <code>4</code> round cooperative placeholder budgets, and replaced the outdated root Capability Statement (which held 5 errors including old McKinney address and exposed sensitive IDs) with the clean 1-page <code>HWB-2026-Capability-Statement_12-01-2026.pdf</code> (active SAM.gov <code>UEI: WLKCCBGQ9389</code>, <code>CAGE: 880P5</code>, Dallas HQ/P.O. Box, zero exposed EIN/policy numbers).</li>
+            <li><strong>Live Bid Desk Proof Points (<code>11/30–12/01/2026</code>):</strong> Documented City of Irving <code>007LR-27</code> as a disciplined <code>NO-GO</code> benchmark (<code>$26.32/visit</code> historical award trap with 16 competitors and upfront broker-signed insurance), built TIPS <code>RFP 261101</code> Part 1 reference/pricing forms (<code>10%</code> catalog discount, <code>2 CFR Part 200</code> compliant), logged Dallas County (<code>$7.45M</code> UBM Enterprise, exp. <code>11/08/2027</code>) and Denton County (CTJ Maintenance, exp. <code>04/30/2027</code>) renewal watchdogs from SBDC/APEX coaching, logged luxury retail GC bid <code>KHAITE - Highland Park Village</code> (Level 5 Retail Construction, due <code>12/11/2026</code>), and audited <strong>Frisco ISD <code>RFP 888-2026-05-32</code></strong> (<code>STRONG GO 98/100</code>, <code>77</code> campuses through <code>05/11/2032</code>, insurance required prior to PO start — zero upfront cost to submit by <code>12/04/2026 12:00 PM CT</code>, interlocal sharing active, pre-filled pricing workbook verified, and 5 source files archived in <code>"BidDocuments"</code>).</li>
+            <li><strong>Next Enterprise Architecture Horizon (Master Vendor Vault &amp; Bid Packet Auto-Filler):</strong> Scoped a true enterprise Bid Desk auto-filler inside HWB's existing Flask + PostgreSQL + AES-256 (<code>MultiFernet</code>) stack to automatically map government AcroForm PDFs from one verified Dallas vendor profile, flag compliance traps, and enforce a strict human CEO signature gate on all sworn certifications.</li>
+        </ul>
+        </p>
+
+        <hr />
         <p style="font-style: italic; text-align: center;">Note: This manual is the official technical guide for HWB Cleaning developer-operators. 100% Alignment verified.</p>
     </div>
         <h2 id="50-revision-history">5.0 Revision History</h2>
@@ -610,6 +638,12 @@
                     <td style="text-align: left;">11/16/2026</td>
                     <td style="text-align: left;">George (Systems Architect) &amp; George Bytes</td>
                     <td style="text-align: left;">Added Chapter 25: Live Microsoft 365 Walkthrough Scheduling, Workforce &amp; Bot Shields, Color-Coded Outbox Delivery, and Live Azure Client Account Parity (BUG-173–BUG-191 / Migrations 053–057 / Releases v5.7.0–v5.7.11). Documented Peter 3-command recovery &amp; 8-index Workforce anti-duplicate / Tax-ID HMAC gates, 3-API Google Cloud activation, dedicated Email Campaigns (campaigns) module &amp; Sales owner_id isolation, 6-Pillar Microsoft 365 Walkthrough Calendar with 1-hour DFW travel buffers across 5 surfaces, Workforce/Quote/Login Bot Shield with North American [2-9] phone validation &amp; Rack 9 24h/30d counters, Self-Pixel Lock, zero-reload Color-Coded Outbox Delivery Board &amp; Graph Bounce Scanner, Live Azure Customers 22-column schema parity (Apple Creek Frisco ACC-#0002 &amp; New Generation Learning Center ACC-#0003 + 34 daycare visit notes), and silent TESTING Telegram guard, certified by 61/61 Rack 14 tests and 85/85 SOC 2 checks. Approved by Humberto Dominguez, CEO.</td>
+                </tr>
+                <tr>
+                    <td style="text-align: left;">19.0.0</td>
+                    <td style="text-align: left;">12/01/2026</td>
+                    <td style="text-align: left;">George (Systems Architect)</td>
+                    <td style="text-align: left;">Added Chapter 26: Branded 2-Tap Walkthrough Scheduling (/book/&lt;token&gt;), Video Search Hygiene (9:16 Shorts Parity &amp; 10-Video Sitemap 1.1), Headless Crawler Contact Gate, Enterprise Institutional Bidding Platform (Phases 1–4 / Migration 060), Universal 5-Point Bid Audit, and Empirical Bid Data Purification (BUG-192–BUG-195 / Releases v5.7.12–v5.7.15 LIVE on Azure, 159/159 certified). Documented City of Irving 007LR-27 NO-GO benchmark, TIPS RFP 261101 Part 1 pricing/reference kit, Dallas &amp; Denton County SBDC/APEX renewal watchdogs, fresh 2026 Capability Statement (UEI WLKCCBGQ9389 / CAGE 880P5), KHAITE Highland Park Village GC bid, Frisco ISD RFP 888-2026-05-32 STRONG GO audit &amp; pricing draft, and Enterprise Master Vendor Vault + PDF Auto-Filler roadmap. Approved by Humberto Dominguez, CEO.</td>
                 </tr>
             </tbody>
         </table>

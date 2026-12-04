@@ -257,7 +257,9 @@ def _get_operations_sidebar_counts(conn, user_id, role: str) -> dict:
         "followup_due_count": 0,
         "bids_count": 0,
         "inst_bids_count": 0,
-        "gov_programs_count": 6,
+        "gov_programs_count": 0,
+        "purchasing_coops_count": 0,
+        "charter_schools_count": 0,
         "general_contractors_count": 0,
         "mkt_campaigns_count": 0,
         "pending_outbox_count": 0,
@@ -289,7 +291,18 @@ def _get_operations_sidebar_counts(conn, user_id, role: str) -> dict:
                               AND COALESCE(status, 'New') NOT IN ('Not Interested', 'Unsubscribed', 'Do Not Call (DNC)', 'ARCHIVED')
                               AND NULLIF(BTRIM(COALESCE(next_action_date, '')), '') IS NOT NULL
                               AND BTRIM(next_action_date) <= TO_CHAR(CURRENT_DATE + INTERVAL '3 days', 'YYYY-MM-DD')
-                        ) AS followup_cnt
+                        ) AS followup_cnt,
+                        COUNT(*) FILTER (
+                            WHERE COALESCE(is_converted, FALSE) = FALSE
+                              AND COALESCE(is_commercial, TRUE) = TRUE
+                              AND COALESCE(is_duplicate, FALSE) = FALSE
+                              AND COALESCE(status, '') != 'ARCHIVED'
+                              AND (
+                                  facility_type = 'Charter School'
+                                  OR ownership_type ILIKE '%%Charter%%'
+                                  OR NULLIF(BTRIM(COALESCE(charter_parent, '')), '') IS NOT NULL
+                              )
+                        ) AS charter_cnt
                     FROM "Leads"
                     WHERE owner_id = %s;
                 ''', (user_id,))
@@ -306,7 +319,18 @@ def _get_operations_sidebar_counts(conn, user_id, role: str) -> dict:
                               AND COALESCE(status, 'New') NOT IN ('Not Interested', 'Unsubscribed', 'Do Not Call (DNC)', 'ARCHIVED')
                               AND NULLIF(BTRIM(COALESCE(next_action_date, '')), '') IS NOT NULL
                               AND BTRIM(next_action_date) <= TO_CHAR(CURRENT_DATE + INTERVAL '3 days', 'YYYY-MM-DD')
-                        ) AS followup_cnt
+                        ) AS followup_cnt,
+                        COUNT(*) FILTER (
+                            WHERE COALESCE(is_converted, FALSE) = FALSE
+                              AND COALESCE(is_commercial, TRUE) = TRUE
+                              AND COALESCE(is_duplicate, FALSE) = FALSE
+                              AND COALESCE(status, '') != 'ARCHIVED'
+                              AND (
+                                  facility_type = 'Charter School'
+                                  OR ownership_type ILIKE '%%Charter%%'
+                                  OR NULLIF(BTRIM(COALESCE(charter_parent, '')), '') IS NOT NULL
+                              )
+                        ) AS charter_cnt
                     FROM "Leads";
                 ''')
             l_row = cur.fetchone()
@@ -315,6 +339,7 @@ def _get_operations_sidebar_counts(conn, user_id, role: str) -> dict:
                 counts["dup_count"] = l_row[1] or 0
                 counts["campaign_ready_count"] = l_row[2] or 0
                 counts["followup_due_count"] = (l_row[3] if len(l_row) > 3 else 0) or 0
+                counts["charter_schools_count"] = (l_row[4] if len(l_row) > 4 else 0) or 0
 
             try:
                 if is_sales:
@@ -352,13 +377,14 @@ def _get_operations_sidebar_counts(conn, user_id, role: str) -> dict:
                         (SELECT COUNT(*) FROM "Employees"),
                         (SELECT COUNT(*) FROM "Employees" WHERE employment_status = 'Active'),
                         (SELECT COUNT(*) FROM "JobApplicants"),
-                        (SELECT COUNT(*) FROM "SubcontractorPartners");
+                        (SELECT COUNT(*) FROM "SubcontractorPartners"),
+                        (SELECT COUNT(*) FROM "PurchasingCooperatives");
                 ''')
                 m_row = cur.fetchone()
                 if m_row:
                     counts["bids_count"] = m_row[0] or 0
                     counts["inst_bids_count"] = m_row[1] or 0
-                    counts["gov_programs_count"] = m_row[2] or 6
+                    counts["gov_programs_count"] = m_row[2] or 0
                     counts["general_contractors_count"] = m_row[3] or 0
                     counts["mkt_campaigns_count"] = m_row[4] or 0
                     counts["pending_outbox_count"] = m_row[5] or 0
@@ -366,6 +392,7 @@ def _get_operations_sidebar_counts(conn, user_id, role: str) -> dict:
                     counts["active_employees_count"] = m_row[7] or 0
                     counts["applicants_count"] = m_row[8] or 0
                     counts["subcontractors_count"] = m_row[9] or 0
+                    counts["purchasing_coops_count"] = (m_row[10] if len(m_row) > 10 else 0) or 0
             except Exception:
                 conn.rollback()
     except Exception:
@@ -447,6 +474,7 @@ def admin_operations():
     sort_dir = raw_dir_arg
     campaign_filter = request.args.get('campaign_filter', '').strip()
     followup_filter = request.args.get('followup_filter', '').strip().lower()
+    segment_filter = request.args.get('segment', '').strip().lower()
     today_iso = datetime.date.today().strftime('%Y-%m-%d')
     is_json_export = (
         request.args.get('format') == 'json'
@@ -468,12 +496,15 @@ def admin_operations():
     safety_manuals, safety_jhas, safety_incidents = [], [], []
     construction_bids = []
     institutional_bids, inst_bids_count = [], 0
+    purchasing_cooperatives, purchasing_coops_count = [], 0
+    charter_schools_count = 0
     inst_tab = 'live_open'
     inst_tab_counts = {
         'live_open': 0,
         'in_progress': 0,
         'incumbent': 0,
         'closed': 0,
+        'cooperatives': 0,
         'all': 0,
         'strong_go': 0,
         'cloud_docs_total': 0,
@@ -792,6 +823,8 @@ def admin_operations():
         bids_count = sb_counts["bids_count"]
         inst_bids_count = sb_counts["inst_bids_count"]
         gov_programs_count = sb_counts["gov_programs_count"]
+        purchasing_coops_count = sb_counts.get("purchasing_coops_count", 0)
+        charter_schools_count = sb_counts.get("charter_schools_count", 0)
         general_contractors_count = sb_counts["general_contractors_count"]
         mkt_campaigns_count = sb_counts["mkt_campaigns_count"]
         pending_outbox_count = sb_counts["pending_outbox_count"]
@@ -904,6 +937,13 @@ def admin_operations():
                     if m_and_a_filter and active_view == 'leads':
                         lead_where_clauses.append("l.acquisition_tier IN ('Tier 1 - Mega Institutional', 'Tier 2 - Regional Commercial')")
 
+                    if segment_filter == 'charter_schools' and active_view == 'leads':
+                        lead_where_clauses.append(
+                            "(l.facility_type = 'Charter School' "
+                            "OR l.ownership_type ILIKE '%%Charter%%' "
+                            "OR NULLIF(BTRIM(COALESCE(l.charter_parent, '')), '') IS NOT NULL)"
+                        )
+
                     if worked_today and active_view == 'leads':
                         lead_where_clauses.append(
                             """(
@@ -960,7 +1000,7 @@ def admin_operations():
                     lead_where_str = ("WHERE " + " AND ".join(lead_where_clauses)) if lead_where_clauses else ""
 
                     # Only run filtered COUNT(*) if non-default filters are active; otherwise use 30s cached leads_count
-                    has_custom_lead_filters = bool(search_q or owner_filter or duplicates_only or include_archived or m_and_a_filter or worked_today or active_only or campaign_filter or followup_filter)
+                    has_custom_lead_filters = bool(search_q or owner_filter or duplicates_only or include_archived or m_and_a_filter or segment_filter or worked_today or active_only or campaign_filter or followup_filter)
                     if has_custom_lead_filters:
                         cur.execute(f'SELECT COUNT(*) FROM "Leads" l {lead_where_str}', tuple(lead_params))
                         leads_count = cur.fetchone()[0]
@@ -1225,8 +1265,28 @@ def admin_operations():
                     inst_tab_raw = 'all'
                 else:
                     inst_tab_raw = 'live_open'
-                inst_tab = inst_tab_raw if inst_tab_raw in ('live_open', 'in_progress', 'incumbent', 'closed', 'all') else 'live_open'
+                inst_tab = inst_tab_raw if inst_tab_raw in ('live_open', 'in_progress', 'incumbent', 'closed', 'cooperatives', 'all') else 'live_open'
                 with conn.cursor() as cur:
+                    # Fetch Purchasing Cooperatives registry (TIPS, BuyBoard, EPCNT, Choice Partners, PACE, OMNIA, TX SmartBuy)
+                    try:
+                        cur.execute('SELECT * FROM "PurchasingCooperatives" ORDER BY id ASC;')
+                        all_coops = [dict(r) for r in cur.fetchall()]
+                        inst_tab_counts['cooperatives'] = len(all_coops)
+                        purchasing_coops_count = len(all_coops)
+                        if search_q and inst_tab == 'cooperatives':
+                            sq_low = search_q.lower()
+                            purchasing_cooperatives = [
+                                c for c in all_coops
+                                if sq_low in f"{c.get('coop_code','')} {c.get('coop_name','')} {c.get('sponsoring_agency','')} {c.get('jurisdiction','')} {c.get('custodial_category','')} {c.get('notes','')}".lower()
+                            ]
+                        else:
+                            purchasing_cooperatives = all_coops
+                    except Exception as coop_err:
+                        conn.rollback()
+                        current_app.logger.warning(f"[OPERATIONS] PurchasingCooperatives fetch warning: {coop_err}")
+                        purchasing_cooperatives = []
+                        inst_tab_counts['cooperatives'] = purchasing_coops_count
+
                     # Single aggregate pass for status tabs, cloud vault count, and unacknowledged addenda
                     cur.execute('''
                         SELECT
@@ -1866,6 +1926,7 @@ def admin_operations():
                          followup_due_count=followup_due_count, followup_filter=followup_filter, today_iso=today_iso,
 
                          campaign_filter=campaign_filter, worked_today=worked_today,
+                         segment_filter=segment_filter, charter_schools_count=charter_schools_count,
                          page=page, total_pages=total_pages, search_q=search_q,
                          sort_by=sort_by or '', sort_dir=sort_dir, active_cols=active_cols,
                          active_cols_str=active_cols_str, portfolio_total=portfolio_total,
@@ -1874,6 +1935,7 @@ def admin_operations():
                          construction_bids=construction_bids, bids_count=bids_count,
                          institutional_bids=institutional_bids, inst_bids_count=inst_bids_count,
                          inst_tab=inst_tab, inst_tab_counts=inst_tab_counts,
+                         purchasing_cooperatives=purchasing_cooperatives, purchasing_coops_count=purchasing_coops_count,
                          bid_compliance_packet=bid_compliance_packet,
                          government_programs=government_programs, gov_programs_count=gov_programs_count,
                          general_contractors=general_contractors, general_contractors_count=general_contractors_count,

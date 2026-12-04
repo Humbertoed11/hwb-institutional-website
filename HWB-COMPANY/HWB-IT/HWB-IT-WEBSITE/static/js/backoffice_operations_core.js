@@ -778,8 +778,9 @@
             return [this.getAnchorColForGrid(gridId)];
         },
         refreshColumnMenuBadges: function(menuEl, gridId) {
-            if (!menuEl) return;
-            const form = menuEl.querySelector('form');
+            const resolvedEl = (typeof menuEl === 'string') ? document.getElementById(menuEl) : menuEl;
+            if (!resolvedEl || typeof resolvedEl.querySelector !== 'function') return;
+            const form = resolvedEl.tagName === 'FORM' ? resolvedEl : resolvedEl.querySelector('form');
             if (!form) return;
             const currentOrder = this.getCurrentOrderedCols(gridId);
             const checkboxes = Array.from(form.querySelectorAll('input[type="checkbox"][name="cols"]'));
@@ -814,7 +815,7 @@
                 }
                 if (!cb.dataset.badgeListenerBound) {
                     cb.dataset.badgeListenerBound = '1';
-                    cb.addEventListener('change', () => this.refreshColumnMenuBadges(menuEl, gridId));
+                    cb.addEventListener('change', () => this.refreshColumnMenuBadges(resolvedEl, gridId));
                 }
             });
         },
@@ -5682,12 +5683,15 @@
     function initLibrary() { /* Library logic */ }
     function openAddForm(type) { 
         const addMenu = document.getElementById('add-menu');
-        if (addMenu) addMenu.style.display = 'none'; 
+        if (addMenu) addMenu.style.display = 'none';
+        document.querySelectorAll('.sigma-jump-menu').forEach(m => { m.style.display = 'none'; });
         if (type === 'account') {
             openModal('modal-add-account');
         } else if (type === 'institutional_partner') {
             openModal('modal-add-partner');
-        } else if (type === 'bid' || type === 'institutional_bid') {
+        } else if (type === 'institutional_bid') {
+            openModal('modal-add-institutional-bid');
+        } else if (type === 'bid') {
             openModal('modal-add-bid');
         } else {
             openModal('modal-add-lead');
@@ -5851,7 +5855,7 @@
 
             // Refresh order badges inside the Column Manager menu
             if (meta && meta.formId) {
-                SigmaGridEngine.refreshColumnMenuBadges(meta.formId, gridId);
+                SigmaGridEngine.refreshColumnMenuBadges(document.getElementById(meta.formId), gridId);
             }
             if (typeof showToast === 'function') {
                 showToast('Column order saved across all pages.', 'success');
@@ -6009,7 +6013,7 @@
             }); 
             initColumnResizersAndDensity(document.getElementById('table-leads'), 'leads');
             decoratePrimarySortableHeaders(lHeader, 'leads');
-            SigmaGridEngine.refreshColumnMenuBadges('leads-col-form', 'leads');
+            SigmaGridEngine.refreshColumnMenuBadges(document.getElementById('leads-col-form'), 'leads');
             SigmaGridEngine.syncNavigationLinksCols('leads', '');
         }
         
@@ -6030,7 +6034,7 @@
             }); 
             initColumnResizersAndDensity(document.getElementById('table-accounts'), 'accounts');
             decoratePrimarySortableHeaders(aHeader, 'accounts');
-            SigmaGridEngine.refreshColumnMenuBadges('accounts-col-form', 'accounts');
+            SigmaGridEngine.refreshColumnMenuBadges(document.getElementById('accounts-col-form'), 'accounts');
             SigmaGridEngine.syncNavigationLinksCols('accounts', '');
         }
 
@@ -6051,7 +6055,7 @@
             }); 
             initColumnResizersAndDensity(document.getElementById('table-construction-bids'), 'construction_bids');
             decoratePrimarySortableHeaders(bHeader, 'construction_bids');
-            SigmaGridEngine.refreshColumnMenuBadges('bids-col-form', 'construction_bids');
+            SigmaGridEngine.refreshColumnMenuBadges(document.getElementById('bids-col-form'), 'construction_bids');
             SigmaGridEngine.syncNavigationLinksCols('construction_bids', '');
         }
 
@@ -6900,6 +6904,37 @@
         } catch (err) {
             console.error(err);
             if (typeof showToast === 'function') showToast("Network error creating bid.", "error");
+        }
+    }
+
+    async function createNewInstitutionalBid(e) {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const res = await fetch('/api/v1/institutional-bids/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok && (data.status === 'success' || data.status === 'already_registered')) {
+                if (typeof showToast === 'function') showToast(data.message || "Institutional bid saved!", "success");
+                closeModal('modal-add-institutional-bid');
+                form.reset();
+                window.location.href = '/admin/operations?view=institutional_bids&inst_tab=live_open';
+            } else {
+                if (typeof showToast === 'function') showToast("Failed: " + (data.message || 'Unknown error'), "error");
+            }
+        } catch (err) {
+            console.error(err);
+            if (typeof showToast === 'function') showToast("Network error saving institutional bid.", "error");
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
     }
 

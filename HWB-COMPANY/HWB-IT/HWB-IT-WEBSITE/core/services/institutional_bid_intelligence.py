@@ -578,27 +578,37 @@ def _load_hwb_capability_profile(conn: Any) -> Dict[str, Any]:
         "programs": [],
         "tx_1099_partners": 0,
     }
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                'SELECT coop_code, active_hwb_status FROM "PurchasingCooperatives";'
-            )
-            profile["cooperatives"] = [
-                f"{r[0]}: {r[1]}" for r in cur.fetchall()
-            ]
-            cur.execute(
-                'SELECT program_code, status FROM "GovernmentPrograms";'
-            )
-            profile["programs"] = [f"{r[0]}: {r[1]}" for r in cur.fetchall()]
-            cur.execute(
+    with conn.cursor() as cur:
+        for sp_name, sql, target in [
+            (
+                "sp_prof_coops",
+                'SELECT coop_code, active_hwb_status FROM "PurchasingCooperatives";',
+                "cooperatives",
+            ),
+            (
+                "sp_prof_progs",
+                'SELECT program_code, status FROM "GovernmentPrograms";',
+                "programs",
+            ),
+            (
+                "sp_prof_subs",
                 """
                 SELECT COUNT(*) FROM "SubcontractorPartners"
                 WHERE COALESCE(onboarding_status, '') NOT IN ('Rejected', 'Archived');
-                """
-            )
-            profile["tx_1099_partners"] = int(cur.fetchone()[0] or 0)
-    except Exception:
-        pass
+                """,
+                "tx_1099_partners",
+            ),
+        ]:
+            try:
+                cur.execute(f"SAVEPOINT {sp_name};")
+                cur.execute(sql)
+                if target == "tx_1099_partners":
+                    profile[target] = int(cur.fetchone()[0] or 0)
+                else:
+                    profile[target] = [f"{r[0]}: {r[1]}" for r in cur.fetchall()]
+                cur.execute(f"RELEASE SAVEPOINT {sp_name};")
+            except Exception:
+                cur.execute(f"ROLLBACK TO SAVEPOINT {sp_name};")
     return profile
 
 

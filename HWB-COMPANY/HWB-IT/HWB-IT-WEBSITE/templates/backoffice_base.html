@@ -33,6 +33,11 @@
  --shadow-glow: 0 10px 25px -5px rgba(37, 99, 235, 0.2);
  }
 
+ html, body.backoffice-body {
+ max-width: 100%;
+ overflow-x: clip;
+ }
+
  body.backoffice-body {
  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f1f5f9 100%);
  font-family: 'Inter', sans-serif;
@@ -49,9 +54,11 @@
 
  .backoffice-container {
  width: 100%;
+ max-width: 100%;
  min-height: 100vh;
  display: flex;
  flex-direction: column;
+ overflow-x: clip;
  }
 
  .bo-main {
@@ -60,7 +67,24 @@
  max-width: var(--container-standard);
  margin: 0 auto;
  width: 100%;
+ box-sizing: border-box;
+ min-width: 0;
  transition: max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+ }
+
+ .bo-content, .isc-view, .isc-card {
+ max-width: 100%;
+ min-width: 0;
+ box-sizing: border-box;
+ }
+
+ /* BUG-197: Prevent sticky form footer inside scrollable modals from overlapping inputs */
+ .isc-modal .sigma-form-actions {
+ position: static !important;
+ bottom: auto !important;
+ background: transparent;
+ margin-top: 1.5rem;
+ padding-bottom: 0.5rem;
  }
 
  /* George's Fluid Expansion Mode */
@@ -653,6 +677,10 @@
   // --- Enterprise Stack-Aware Modal Controller (SigmaModalController) ---
   const _sigmaOpenModalStack = [];
   function openModal(id) {
+      // BUG-197: Auto-close open navigation dropdowns before displaying any modal overlay
+      document.querySelectorAll('.sigma-jump-menu').forEach(m => { m.style.display = 'none'; });
+      const addMenuEl = document.getElementById('add-menu');
+      if (addMenuEl) addMenuEl.style.display = 'none';
       const el = document.getElementById(id);
       if (!el) {
           console.error('[SigmaModalController] Target modal not found in DOM:', id);
@@ -813,15 +841,20 @@
  }, 1200);
  }
 
- // --- SigmaFidelity™ Heartbeat & Inactivity Monitor (BUG-117) ---
+ // --- SigmaFidelity™ Heartbeat & Inactivity Monitor (BUG-117 / BUG-197) ---
  let lastActivity = Date.now();
+ let heartbeatInFlight = false;
+ let pageIsUnloading = false;
  const IDLE_THRESHOLD = 15 * 60 * 1000; // 15 Minutes
  const TIMEOUT_THRESHOLD = 30 * 60 * 1000; // 30 Minutes
  const statusBadge = document.querySelector('.bo-status-badge');
  const statusText = statusBadge && statusBadge.childNodes.length > 0 ? statusBadge.childNodes[statusBadge.childNodes.length - 1] : null;
 
+ window.addEventListener('beforeunload', () => { pageIsUnloading = true; });
+ window.addEventListener('pagehide', () => { pageIsUnloading = true; });
+
  function updateHeartbeat() {
- if (document.hidden) return;
+ if (document.hidden || pageIsUnloading || heartbeatInFlight) return;
  const now = Date.now();
  const idleElapsed = now - lastActivity;
 
@@ -842,9 +875,11 @@
  return;
  }
 
- // 3. Check Connectivity & Validate Active Session
- fetch('/api/v1/health', { method: 'HEAD' })
+ // 3. Check Connectivity & Validate Active Session (guarded against duplicate/navigation aborts)
+ heartbeatInFlight = true;
+ fetch('/api/v1/health', { method: 'HEAD', credentials: 'same-origin' })
  .then(res => {
+ if (pageIsUnloading) return;
  if (res.status === 401) {
  window.location.href = "/login?reason=inactivity";
  return;
@@ -854,7 +889,7 @@
  statusBadge.className = 'bo-status-badge';
  statusText.textContent = ' STATE: ACTIVE';
  }
- fetch('/heartbeat').then(hbRes => {
+ fetch('/heartbeat', { credentials: 'same-origin' }).then(hbRes => {
  if (hbRes.status === 401) {
  window.location.href = "/login?reason=inactivity";
  }
@@ -864,10 +899,14 @@
  }
  })
  .catch(() => {
+ if (pageIsUnloading) return;
  if (statusBadge && statusText) {
  statusBadge.className = 'bo-status-badge disconnected';
  statusText.textContent = ' STATE: OFFLINE';
  }
+ })
+ .finally(() => {
+ heartbeatInFlight = false;
  });
  }
 
@@ -882,12 +921,11 @@
  }, { passive: true });
  });
 
- // Start Heartbeat (Every 30 seconds; paused while tab is hidden)
+ // Start Heartbeat (Every 30 seconds; paused while tab is hidden; avoids immediate HEAD abort on fast tab switches)
  document.addEventListener('visibilitychange', () => {
- if (!document.hidden) updateHeartbeat();
+ if (!document.hidden && !pageIsUnloading) updateHeartbeat();
  });
  setInterval(updateHeartbeat, 30000);
- updateHeartbeat();
 
  // Apply listeners
  document.querySelectorAll('a[href*="logout"]').forEach(link => {

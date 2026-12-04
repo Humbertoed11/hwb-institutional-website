@@ -175,7 +175,35 @@
             align-items: center;
         }
         @media (max-width: 900px) {
-            .hero { grid-template-columns: 1fr; padding: 2.5rem 1.5rem; }
+            .hero { grid-template-columns: 1fr; padding: 2rem 1.25rem; gap: 1.5rem; }
+        }
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 0.75rem 1rem;
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+            .nav-brand {
+                font-size: 1rem;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .nav-tag { display: none; }
+            .nav-links {
+                gap: 0.75rem;
+                flex-wrap: wrap;
+            }
+            .nav-link { font-size: 0.82rem; white-space: nowrap; }
+            .container { padding: 1.5rem 1rem; }
+            .hero { padding: 1.5rem 1.15rem; }
+            .hero h1 { font-size: 1.55rem; overflow-wrap: break-word; }
+            .hero p { font-size: 0.92rem; }
+            .course-grid { grid-template-columns: 1fr; gap: 1.25rem; }
+            .card-actions { flex-wrap: wrap; }
+            .verify-input-group { flex-wrap: nowrap; min-width: 0; }
+            .verify-input { min-width: 0; }
+            .b2b-banner { padding: 1.35rem; gap: 1.15rem; }
+            .btn-contact { display: inline-block; width: 100%; text-align: center; }
         }
         .hero h1 {
             font-size: 2.25rem;
@@ -520,8 +548,8 @@
                     <a href="/academy/course/{{ c.course_code }}" class="btn-launch">
                         <i class="fas fa-play"></i> Start Course
                     </a>
-                    <a href="/manual/hwb-qms-7.2-trn-001_safe_work_habits_and_ergonomic_injury_prevention_sop.html" class="btn-sop">
-                        <i class="fas fa-file-alt"></i> Guide
+                    <a href="/manual/hwb-qms-7.2-trn-001_safe_work_habits_and_ergonomic_injury_prevention_sop.html" class="btn-sop" title="{% if current_user.is_authenticated %}Open Official SOP Guide{% else %}Staff Login Required to Open Internal SOP Guide{% endif %}">
+                        <i class="fas {% if current_user.is_authenticated %}fa-file-alt{% else %}fa-lock{% endif %}"></i> {% if current_user.is_authenticated %}Guide{% else %}Staff Guide{% endif %}
                     </a>
                 </div>
             </div>

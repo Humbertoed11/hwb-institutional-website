@@ -312,6 +312,97 @@ class YamamotoMotoEstimatingTestSuite(unittest.TestCase):
         self.assertEqual(audit_result.get('status'), 'PASS', f"SOC 2 Leakage Audit Failed: {audit_result.get('failures')}")
         log_audit(f"PASS: SOC 2 Route Isolation & Zero Data Leakage verified ({audit_result.get('checks_passed')} checks clean).")
 
+    def test_10_bug197_institutional_module_and_public_qa_remediation(self):
+        """BUG-197 Regression Gate: Cloud BYTEA download fallback, Institutional modal, Cooperatives, Charter filter, and Public Institutional pages."""
+        log_audit("Inspecting BUG-197 Remediation Gate (Tracks 1-10)...")
+        client = self.get_authenticated_client()
+
+        # Track 1: Cloud BYTEA fallback when local disk path is absent (simulating Live Azure container)
+        res_xlsx = client.get(
+            '/api/v1/bids/download-file?path=HWB-COMPANY/HWB-QUOTES/AZURE-NO-DISK/06507-NTTA-BID-SHEET-HWB-SUBMISSION.xlsx&bid_id=1&download=1'
+        )
+        self.assertEqual(res_xlsx.status_code, 200, f"Cloud BYTEA fallback failed for IB-#001 Bid Sheet: {res_xlsx.status_code}")
+        self.assertGreater(len(res_xlsx.data), 1000, "Cloud BYTEA Bid Sheet stream unexpectedly empty")
+
+        res_dallas = client.get(
+            '/api/v1/bids/download-file?path=HWB-COMPANY/HWB-QMS/HWB-QMS-7.8%20City%20of%20Dallas%20Municipal%20Procurement%20and%20BEH%20Engagement%20SOP.html&bid_id=3'
+        )
+        self.assertEqual(res_dallas.status_code, 200, f"Cloud BYTEA fallback failed for IB-#003 Site Walk Report: {res_dallas.status_code}")
+        self.assertGreater(len(res_dallas.data), 1000, "Cloud BYTEA Dallas SOP stream unexpectedly empty")
+
+        # Security check: Path traversal blocked
+        res_trav = client.get('/api/v1/bids/download-file?path=HWB-COMPANY/../../etc/passwd')
+        self.assertEqual(res_trav.status_code, 404, "Path traversal must be blocked with 404")
+
+        # Track 3 & Track 5: Dedicated Institutional Bid modal & clickable KPI cards
+        res_inst = client.get('/admin/operations?view=institutional_bids')
+        self.assertEqual(res_inst.status_code, 200)
+        html_inst = res_inst.data.decode('utf-8')
+        self.assertIn('id="modal-add-institutional-bid"', html_inst)
+        self.assertIn('New Institutional Solicitation Bid', html_inst)
+        self.assertIn('id="hwb-bid-packet-checklist"', html_inst)
+
+        # Track 4: Purchasing Cooperatives tab renders all 7 tracked co-ops & Charter Schools segment works
+        res_coops = client.get('/admin/operations?view=institutional_bids&inst_tab=cooperatives')
+        self.assertEqual(res_coops.status_code, 200)
+        html_coops = res_coops.data.decode('utf-8')
+        for code in ('TIPS', 'BUYBOARD', 'EPCNT', 'CHOICE_PARTNERS', 'PACE', 'OMNIA', 'TX_SMARTBUY'):
+            self.assertIn(code, html_coops, f"Cooperative {code} missing from Cooperatives tab")
+
+        res_charters = client.get('/admin/operations?view=leads&segment=charter_schools')
+        self.assertEqual(res_charters.status_code, 200)
+        html_charters = res_charters.data.decode('utf-8')
+        self.assertIn('Charter Schools (', html_charters)
+        self.assertNotIn('130 CHARTER OAK DR', html_charters.upper())
+
+        # Track 5: Programs view renders cleanly
+        res_prog = client.get('/admin/operations?view=programs')
+        self.assertEqual(res_prog.status_code, 200)
+        self.assertIn('SBA_8A', res_prog.data.decode('utf-8'))
+
+        # Track 8: /institutional redirect + /trust-center links & capability CTA
+        pub = self.app.test_client()
+        res_redir = pub.get('/institutional', follow_redirects=False)
+        self.assertIn(res_redir.status_code, (301, 302))
+        self.assertTrue(res_redir.headers.get('Location', '').endswith('/trust-center'))
+
+        res_home = pub.get('/')
+        self.assertEqual(res_home.status_code, 200)
+        self.assertIn('/trust-center', res_home.data.decode('utf-8'))
+
+        res_tc = pub.get('/trust-center')
+        self.assertEqual(res_tc.status_code, 200)
+        tc_html = res_tc.data.decode('utf-8')
+        self.assertIn('/capability-statement', tc_html)
+        self.assertIn('View Capability Statement', tc_html)
+
+        # Track 9: /compliance deduped SAFE-001, honest SDS links, oninput binding, no blank iframe
+        res_comp = pub.get('/compliance')
+        self.assertEqual(res_comp.status_code, 200)
+        comp_html = res_comp.data.decode('utf-8')
+        self.assertEqual(comp_html.count('SAFE-001 |'), 1, "Duplicate SAFE-001 entries found on /compliance")
+        self.assertEqual(comp_html.count('View SDS</a>'), 1, "Only verified SDS PDFs should render View SDS")
+        self.assertIn('oninput="filterSDS()"', comp_html)
+        self.assertNotIn('<iframe', comp_html)
+
+        # Track 10: /prequal actions, /facilities/schools-education CTA, no empty img src on academy course
+        res_pq = pub.get('/prequal')
+        self.assertEqual(res_pq.status_code, 200)
+        pq_html = res_pq.data.decode('utf-8')
+        self.assertIn('Print / Save PDF', pq_html)
+        self.assertIn('Return to HWB Website', pq_html)
+
+        res_sch = pub.get('/facilities/schools-education')
+        self.assertEqual(res_sch.status_code, 200)
+        sch_html = res_sch.data.decode('utf-8')
+        self.assertIn('facility=schools-education', sch_html)
+        self.assertNotIn('facility=daycare', sch_html)
+
+        res_course = pub.get('/academy/course/TRN-SAF-01')
+        self.assertEqual(res_course.status_code, 200)
+        self.assertNotIn('src=""', res_course.data.decode('utf-8'))
+        log_audit("PASS: BUG-197 Tracks 1-10 regression checks 100% green.")
+
 
 
 def run_yamamoto_audit():

@@ -21,8 +21,8 @@
     <h1>HWB-QMS-8.4: AI Search, LLM Visibility &amp; Generative Engine Optimization (GEO) SOP</h1>
     <div class="meta-grid">
         <div><strong>Document Code:</strong> HWB-QMS-8.4</div>
-        <div><strong>Version:</strong> v2.1.0</div>
-        <div><strong>Effective Date:</strong> 11/12/2026</div>
+        <div><strong>Version:</strong> v2.2.0</div>
+        <div><strong>Effective Date:</strong> 12/01/2026</div>
         <div><strong>Approval Authority:</strong> Humberto Dominguez (CEO)</div>
     </div>
 
@@ -93,6 +93,13 @@ flowchart LR
         <li><strong>Empirical Data Integrity Gate:</strong> When <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> or <code>GA4_PROPERTY_ID</code> is not yet configured in <code>.env</code>, the system never invents numbers; instead, it returns <code>"DATA REQUIRED: PENDING GOOGLE SERVICE ACCOUNT VIEWER GRANT"</code> along with clear setup instructions.</li>
     </ul>
 
+    <h2>5.5 Video Sitemap 1.1 (10 Live Video Nodes), Vertical <code>9:16</code> Shorts Cover Parity (<code>BUG-193</code>) &amp; Crawler Lead Shield (<code>BUG-194</code>)</h2>
+    <ul>
+        <li><strong>10-Video XML Video Sitemap &amp; AI Manifest Parity (<code>v5.7.15</code>):</strong> Every public YouTube instructional video or Short embedded on <code>www.hwbcleaning.com</code> must be wired across its matching facility page (<code>VideoObject</code> JSON-LD + spoken transcript), <code>/sitemap.xml</code> (<code>10</code> verified <code>&lt;video:video&gt;</code> nodes including <code>3QJE65MVOQo</code> on <code>/facilities/corporate-offices</code> and <code>RIbiqEOpDMM</code> on <code>/facilities/daycare-childcare</code>), <code>/llms.txt</code>, and <code>/llms-full.txt</code>. Private or scheduled videos must never be published to <code>/sitemap.xml</code> until live public availability is confirmed.</li>
+        <li><strong>Strict Aspect-Ratio Thumbnail Rule (<code>BUG-193</code>):</strong> Vertical YouTube Shorts (<code>9:16</code>) must strictly use <code>1080x1920</code> vertical covers extracted from native HD frames (never <code>1280x720</code> widescreen thumbnails or upscaled <code>120x90</code> stills), enforced in <code>scripts/hwb_video_formatter.py</code> with mandatory visual inspection before API upload.</li>
+        <li><strong>Headless Link-Safety Crawler Contact Gate (<code>BUG-194</code>):</strong> Because YouTube and search link-safety crawlers follow outbound <code>/get-quote?utm_source=youtube...</code> URLs and submit empty form posts, <code>POST /get-quote</code> strictly requires a valid email address or 10-digit US phone number before saving a lead or sending notifications.</li>
+    </ul>
+
     <h2>6. Revision History</h2>
     <table>
         <thead>
@@ -104,6 +111,12 @@ flowchart LR
             </tr>
         </thead>
         <tbody>
+            <tr>
+                <td>2.2.0</td>
+                <td>12/01/2026</td>
+                <td>Lauri Tells &amp; George (Systems Architect)</td>
+                <td>Added Section 5.5 codifying 10-video Video Sitemap 1.1 parity (<code>v5.7.15</code> Shorts <code>3QJE65MVOQo</code> &amp; <code>RIbiqEOpDMM</code>), vertical <code>9:16</code> YouTube Shorts cover standards (<code>BUG-193</code>), and the <code>POST /get-quote</code> headless crawler contact gate (<code>BUG-194</code>). Approved by Humberto Dominguez, CEO.</td>
+            </tr>
             <tr>
                 <td>2.1.0</td>
                 <td>11/12/2026</td>

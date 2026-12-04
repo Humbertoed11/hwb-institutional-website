@@ -520,10 +520,15 @@
 
 /* 9.2 Smartphone Optimization (<= 768px) */
 @media (max-width: 768px) {
-    /* Form Sections & Page Padding */
-    .quote-page-section,
+    /* Form Sections & Page Padding (BUG-197: trim excess top whitespace on /get-quote) */
+    .quote-page-section {
+        padding: 1.25rem 0 2.5rem 0 !important;
+    }
+    .quote-page-section .section-header {
+        margin-bottom: 1.35rem !important;
+    }
     #quote-form-home {
-        padding: 3rem 0 !important;
+        padding: 2.25rem 0 !important;
     }
 
     /* Cards */

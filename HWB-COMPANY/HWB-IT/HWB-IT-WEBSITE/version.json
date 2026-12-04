@@ -1,7 +1,7 @@
 {
-  "version": "v5.7.12",
-  "commit": "a9f450b",
-  "build_date": "2026-11-18 09:25 AM",
-  "build_tag": "v5.7.12-a9f450b",
+  "version": "v5.7.15",
+  "commit": "ef0b9dd",
+  "build_date": "2026-11-30 02:08 PM",
+  "build_tag": "v5.7.15-ef0b9dd",
   "environment": "LOCAL_DEV"
 }

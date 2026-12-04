@@ -308,8 +308,8 @@ class TessaPlatformRegressionSuite(unittest.TestCase):
             content = f.read()
 
         self.assertIn("Live Azure Prod DB Count", content)
-        self.assertIn("Combined Active Bid Pipeline", content)
-        self.assertIn("Historical Telemetry Rows", content)
+        self.assertIn("Strategic Assessment Pipeline", content)
+        self.assertIn("Historical Milestones Archive", content)
 
         log_tessa("PASS: Session Recovery Scratchpad verified with all institutional health indicators.")
 

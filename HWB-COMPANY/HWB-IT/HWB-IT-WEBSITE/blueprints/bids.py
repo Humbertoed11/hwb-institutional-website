@@ -388,12 +388,17 @@ def admin_institutional_bids():
 @login_required
 def api_inst_bid_create():
     """API Endpoint to create a new institutional/public solicitation record."""
+    if not _has_bids_perm('edit'):
+        return jsonify({'status': 'error', 'message': 'Access denied.'}), 403
     data = request.get_json() or {}
-    solicitation_number = data.get('solicitation_number', '').strip()
-    title = data.get('title', '').strip()
-    agency_name = data.get('agency_name', '').strip()
+    solicitation_number = str(data.get('solicitation_number') or '').strip().strip('-').strip()
+    title = str(data.get('title') or '').strip()
+    agency_name = str(data.get('agency_name') or '').strip()
     if not solicitation_number or not title or not agency_name:
         return jsonify({'status': 'error', 'message': 'Solicitation #, Title, and Agency are required'}), 400
+
+    raw_due = str(data.get('bid_due_date') or '').strip()
+    bid_due_val = raw_due if raw_due else None
 
     db_url = current_app.config['DATABASE_URL']
     conn = get_db(db_url)
@@ -429,8 +434,11 @@ def api_inst_bid_create():
                         monthly_base_rate = CASE WHEN %s > 0 THEN %s ELSE monthly_base_rate END,
                         annual_base_rate = CASE WHEN %s > 0 THEN %s ELSE annual_base_rate END,
                         hourly_porter_rate = CASE WHEN %s > 0 THEN %s ELSE hourly_porter_rate END,
+                        bid_due_date = COALESCE(%s, bid_due_date),
+                        status = COALESCE(NULLIF(%s, ''), status),
                         rfp_url = COALESCE(NULLIF(%s, ''), rfp_url),
-                        notes = COALESCE(NULLIF(%s, ''), notes)
+                        notes = COALESCE(NULLIF(%s, ''), notes),
+                        updated_at = NOW()
                     WHERE id = %s;
                 ''', (
                     title, agency_name,
@@ -448,6 +456,8 @@ def api_inst_bid_create():
                     float(data.get('monthly_base_rate', 0) or 0), float(data.get('monthly_base_rate', 0) or 0),
                     float(data.get('annual_base_rate', 0) or 0), float(data.get('annual_base_rate', 0) or 0),
                     float(data.get('hourly_porter_rate', 0) or 0), float(data.get('hourly_porter_rate', 0) or 0),
+                    bid_due_val,
+                    str(data.get('status') or '').strip(),
                     data.get('rfp_url', ''),
                     data.get('notes', ''),
                     existing_id
@@ -466,13 +476,13 @@ def api_inst_bid_create():
                     procurement_officer, officer_email, officer_phone, contract_term_months,
                     cleanable_sqft, facilities_count, published_budget, hwb_bid_total,
                     monthly_base_rate, annual_base_rate, hourly_porter_rate,
-                    status, compliance_status, rfp_url, notes
+                    bid_due_date, status, compliance_status, rfp_url, notes
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s,
-                    %s, %s, %s, %s
+                    %s, %s, %s, %s, %s
                 ) RETURNING id
             ''', (
                 solicitation_number, title, agency_name,
@@ -490,6 +500,7 @@ def api_inst_bid_create():
                 float(data.get('monthly_base_rate', 0) or 0),
                 float(data.get('annual_base_rate', 0) or 0),
                 float(data.get('hourly_porter_rate', 0) or 0),
+                bid_due_val,
                 data.get('status', 'Active Solicitation'),
                 data.get('compliance_status', 'Pending Review'),
                 data.get('rfp_url', ''),
@@ -1359,12 +1370,16 @@ def api_inst_bid_debrief_request(bid_id):
 @bids_bp.route('/api/v1/bids/download-file', methods=['GET'])
 @login_required
 def api_bid_download_file():
-    """Securely streams quote files, bid sheets, dossiers, or plans from HWB-QUOTES."""
+    """Securely streams quote files, bid sheets, dossiers, or plans from local disk or PostgreSQL BidDocuments BYTEA vault (BUG-197)."""
+    if not _has_bids_perm('view'):
+        abort(403, "Access denied")
     file_path = request.args.get('path', '').strip()
     if not file_path:
         abort(400, "Missing path parameter")
+    if '..' in file_path.replace('\\', '/').split('/'):
+        abort(404, "File not found or access restricted")
 
-    clean_path = file_path
+    clean_path = file_path.replace('\\', '/')
     for pfx in ['/home/humbertoed/gemini_projects/', '/app/', '/home/humbertoed/gemini_projects', '/app']:
         if clean_path.startswith(pfx):
             clean_path = clean_path[len(pfx):]
@@ -1375,22 +1390,105 @@ def api_bid_download_file():
 
     allowed_base = os.path.normpath(os.path.join(base_app_dir, 'HWB-COMPANY'))
     alt_allowed_base = os.path.normpath(os.path.join(base_app_dir, '../../../HWB-COMPANY'))
+    qms_static_base = os.path.normpath(os.path.join(base_app_dir, 'static', 'qms'))
+    basename = os.path.basename(clean_path)
 
     target_is_valid = False
-    if target_abs.startswith(allowed_base) and os.path.exists(target_abs):
+    if target_abs.startswith(allowed_base) and os.path.isfile(target_abs):
         target_is_valid = True
     else:
         alt_target = os.path.normpath(os.path.join(base_app_dir, '../../..', clean_path))
-        if alt_target.startswith(alt_allowed_base) and os.path.exists(alt_target):
+        if alt_target.startswith(alt_allowed_base) and os.path.isfile(alt_target):
             target_abs = alt_target
             target_is_valid = True
+        elif clean_path.startswith('HWB-COMPANY/HWB-QMS/') and basename:
+            qms_candidate = os.path.normpath(os.path.join(qms_static_base, basename))
+            if qms_candidate.startswith(qms_static_base) and os.path.isfile(qms_candidate):
+                target_abs = qms_candidate
+                target_is_valid = True
 
-    if not target_is_valid or os.path.isdir(target_abs):
-        abort(404, "File not found or access restricted")
+    if target_is_valid and not os.path.isdir(target_abs):
+        directory = os.path.dirname(target_abs)
+        filename = os.path.basename(target_abs)
+        return send_from_directory(directory, filename, as_attachment=('download' in request.args))
 
-    directory = os.path.dirname(target_abs)
-    filename = os.path.basename(target_abs)
-    return send_from_directory(directory, filename, as_attachment=('download' in request.args))
+    # Cloud-safe fallback: stream directly from PostgreSQL "BidDocuments" BYTEA (Azure has no local HWB-COMPANY mount)
+    if basename and (clean_path.startswith('HWB-COMPANY/') or clean_path.startswith('pg-vault://') or clean_path.startswith('tmp/')):
+        db_url = current_app.config.get('DATABASE_URL')
+        if db_url:
+            raw_bid_id = (request.args.get('bid_id') or '').strip()
+            bid_id_val = int(raw_bid_id) if raw_bid_id.isdigit() else None
+            conn = get_db(db_url)
+            try:
+                with conn.cursor() as cur:
+                    row = None
+                    if bid_id_val is not None:
+                        cur.execute(
+                            '''
+                            SELECT document_name, mime_type, file_bytes
+                            FROM "BidDocuments"
+                            WHERE file_bytes IS NOT NULL
+                              AND (institutional_bid_id = %s OR construction_bid_id = %s)
+                              AND (
+                                  LOWER(TRIM(COALESCE(file_path, ''))) = LOWER(%s)
+                                  OR LOWER(TRIM(COALESCE(file_path, ''))) LIKE LOWER(%s)
+                                  OR LOWER(TRIM(COALESCE(document_name, ''))) = LOWER(%s)
+                              )
+                            ORDER BY
+                                CASE WHEN LOWER(TRIM(COALESCE(file_path, ''))) = LOWER(%s) THEN 0 ELSE 1 END,
+                                id DESC
+                            LIMIT 1;
+                            ''',
+                            (bid_id_val, bid_id_val, file_path, f'%/{basename}', basename, file_path),
+                        )
+                        row = cur.fetchone()
+                    if not row:
+                        cur.execute(
+                            '''
+                            SELECT document_name, mime_type, file_bytes
+                            FROM "BidDocuments"
+                            WHERE file_bytes IS NOT NULL
+                              AND (
+                                  LOWER(TRIM(COALESCE(file_path, ''))) = LOWER(%s)
+                                  OR LOWER(TRIM(COALESCE(file_path, ''))) = LOWER(%s)
+                                  OR LOWER(TRIM(COALESCE(file_path, ''))) LIKE LOWER(%s)
+                                  OR LOWER(TRIM(COALESCE(document_name, ''))) = LOWER(%s)
+                              )
+                            ORDER BY
+                                CASE
+                                    WHEN LOWER(TRIM(COALESCE(file_path, ''))) = LOWER(%s) THEN 0
+                                    WHEN LOWER(TRIM(COALESCE(file_path, ''))) = LOWER(%s) THEN 1
+                                    ELSE 2
+                                END,
+                                id DESC
+                            LIMIT 1;
+                            ''',
+                            (file_path, clean_path, f'%/{basename}', basename, file_path, clean_path),
+                        )
+                        row = cur.fetchone()
+                if row:
+                    from flask import send_file
+                    import io as _io
+                    import mimetypes as _mimetypes
+
+                    if isinstance(row, dict):
+                        doc_name = row.get('document_name') or basename
+                        mime_type = row.get('mime_type')
+                        file_bytes = row.get('file_bytes')
+                    else:
+                        doc_name, mime_type, file_bytes = row
+                    resolved_mime = mime_type or _mimetypes.guess_type(doc_name or basename)[0] or 'application/octet-stream'
+                    return send_file(
+                        _io.BytesIO(bytes(file_bytes)),
+                        mimetype=resolved_mime,
+                        as_attachment=('download' in request.args),
+                        download_name=doc_name or basename,
+                    )
+            finally:
+                if conn:
+                    conn.close()
+
+    abort(404, "File not found or access restricted")
 
 
 @bids_bp.route('/api/v1/bids/<int:bid_id>/commit-estimate', methods=['POST'])

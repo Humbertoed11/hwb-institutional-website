@@ -209,10 +209,50 @@
         .badge-active {
             background: #dcfce7;
             color: #166534;
-            padding: 3px 8px;
+            padding: 3px 10px;
             border-radius: 10px;
             font-size: 8pt;
             font-weight: 700;
+            white-space: nowrap;
+            display: inline-block;
+        }
+        .prequal-toolbar {
+            max-width: 920px;
+            margin: 0 auto 14px auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .prequal-tool-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 8.5pt;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+        }
+        .prequal-tool-btn.primary {
+            background: #1e3a8a;
+            border-color: #1e3a8a;
+            color: #ffffff;
+        }
+        .prequal-tool-btn.success {
+            background: #16a34a;
+            border-color: #16a34a;
+            color: #ffffff;
+        }
+        .table-scroll-wrap {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
         }
 
         .info-grid {
@@ -262,6 +302,17 @@
 </head>
 <body>
     <a href="#main-content" class="sigma-skip-link">Skip to main content</a>
+
+    <div class="prequal-toolbar no-print">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="/" class="prequal-tool-btn">&larr; Return to HWB Website</a>
+            <a href="/trust-center" class="prequal-tool-btn">Trust Center</a>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="/get-quote?facility=construction&amp;subject=ACORD-25-COI-Request" class="prequal-tool-btn success">Request ACORD 25 COI</a>
+            <button type="button" onclick="window.print()" class="prequal-tool-btn primary">Print / Save PDF</button>
+        </div>
+    </div>
 
     <div class="prequal-card" id="main-content" role="main">
 
@@ -434,9 +485,12 @@
         </div>
         <div style="text-align: right;">
             <div style="border: 2px solid #16a34a; padding: 10px 16px; border-radius: 6px; background: #f0fdf4;">
-                <div style="font-size: 8pt; font-weight: 700; color: #166534; text-transform: uppercase;">INSTANT PREQUAL ACCESS</div>
-                <div style="font-size: 7.5pt; color: #475569;">Direct portal & sample COI download:</div>
+                <div style="font-size: 8pt; font-weight: 700; color: #166534; text-transform: uppercase;">INSTANT PREQUAL &amp; COI ACCESS</div>
+                <div style="font-size: 7.5pt; color: #475569;">Direct portal &amp; project-specific ACORD 25 COI request:</div>
                 <div style="font-size: 8.5pt; font-weight: 800; color: #0f172a; margin-top: 2px;">https://www.hwbcleaning.com/prequal</div>
+                <div class="no-print" style="margin-top: 6px;">
+                    <a href="/get-quote?facility=construction&amp;subject=ACORD-25-COI-Request" style="font-size: 8pt; font-weight: 700; color: #166534; text-decoration: underline;">Request Project-Specific ACORD 25 COI &rarr;</a>
+                </div>
             </div>
         </div>
     </div>
@@ -446,14 +500,21 @@
 <style>
     @media screen and (max-width: 768px) {
         body { padding: 10px !important; }
-        .binder-sheet { padding: 18px 14px !important; }
-        .header-row, .sig-block, .top-toolbar {
+        .prequal-card, .binder-sheet { padding: 18px 14px !important; max-width: 100%; overflow-x: hidden; }
+        .masthead, .header-row, .sig-block, .top-toolbar, .prequal-toolbar {
             flex-direction: column !important;
             align-items: flex-start !important;
             text-align: left !important;
             gap: 10px !important;
         }
-        .info-grid { grid-template-columns: 1fr !important; }
+        .header-brand { flex-wrap: wrap; gap: 10px; }
+        .company-title { font-size: 13.5pt !important; }
+        .vault-badge { text-align: left !important; width: 100%; box-sizing: border-box; }
+        .section-bar { flex-direction: column; align-items: flex-start; gap: 4px; }
+        .info-grid { grid-template-columns: 1fr !important; padding: 12px !important; }
+        .info-row { flex-direction: column; gap: 2px; }
+        .info-lbl { width: auto !important; }
+        table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     }
 </style>
 <script src="{{ url_for('static', filename='js/sigma_responsive_engine.js') }}" defer></script>

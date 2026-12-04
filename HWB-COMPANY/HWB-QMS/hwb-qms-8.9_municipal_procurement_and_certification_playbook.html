@@ -9,7 +9,7 @@
     <!-- 0.0 DOCUMENT CONTROL -->
     <div class="sop-meta">
         <div class="meta-unit"><span class="meta-label">Document ID</span><span class="meta-val">HWB-QMS-8.9</span></div>
-        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">2.0.0</span></div>
+        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">4.0.0</span></div>
         <div class="meta-unit"><span class="meta-label">Status</span><span class="meta-val" style="color: #16a34a;">● APPROVED</span></div>
         <div class="meta-unit"><span class="meta-label">Clause</span><span class="meta-val">8.2 &amp; 8.4 (Control of Externally Provided Processes)</span></div>
     </div>
@@ -25,11 +25,11 @@
             <tbody>
                 <tr><td><strong>Document Title</strong></td><td><strong>Municipal Procurement, Commercial CAD Hunting &amp; Playbook Assimilation Matrix</strong></td></tr>
                 <tr><td><strong>Document ID</strong></td><td>HWB-QMS-8.9</td></tr>
-                <tr><td><strong>Version</strong></td><td>2.0.0</td></tr>
+                <tr><td><strong>Version</strong></td><td>4.0.0</td></tr>
                 <tr><td><strong>Status</strong></td><td>APPROVED</td></tr>
                 <tr><td><strong>Author</strong></td><td>George (Systems Architect & mbB)</td></tr>
                 <tr><td><strong>Approved By</strong></td><td>Humberto Dominguez, CEO</td></tr>
-                <tr><td><strong>Date</strong></td><td>09-23-2026</td></tr>
+                <tr><td><strong>Date</strong></td><td>12/01/2026</td></tr>
                 <tr><td><strong>ISO 9001 Clause</strong></td><td>8.2.1, 8.2.2, 8.4.1, 9.1.2</td></tr>
             </tbody>
         </table>
@@ -464,6 +464,17 @@ flowchart LR
             </div>
         </div>
 
+        <h2>11.6 Enterprise Institutional Bidding Platform (Phases 1–4), Universal 5-Point Bid Audit &amp; Public-Sector Packet Governance (12/01/2026)</h2>
+        <p>Effective <code>12/01/2026</code> (Release <code>v5.7.15</code> / Migration <code>060</code>), every public-sector solicitation (ISD, City, County, Cooperative, or Federal) is managed inside PostgreSQL <code>"InstitutionalBids"</code> and <code>"BidDocuments"</code> (<code>BYTEA</code> source attachments + searchable text) and must pass the <strong>Universal 5-Point Bid Audit</strong> before any pricing hours are spent:</p>
+        <ol>
+            <li><strong>Eligibility &amp; Hard Gates:</strong> Confirm active registrations (SAM.gov <code>UEI: WLKCCBGQ9389</code>, <code>CAGE: 880P5</code>, GPC Card <code>&lt;$10K</code>, unified IonWave <code>HBWCCC</code>, Bonfire, NTTA, BidNet Direct), mandatory pre-bid walks, question cutoffs, notarization rules, and exact closing times (watch for <code>12:00 PM NOON</code> cutoffs such as Frisco ISD).</li>
+            <li><strong>Prior Bid Tabs &amp; Competitor Benchmarks:</strong> Pull prior award tabs and attendance lists before pricing. Low-bid municipal ITBs with 15+ bidders and below-cost awards (proven by City of Irving <code>007LR-27</code> at <code>$26.32/visit</code>) are logged as disciplined <code>NO-GO</code> benchmarks rather than margin traps.</li>
+            <li><strong>Scope &amp; Direct-Labor Cost Floor:</strong> Verify cleanable square footage, visit count, supplies, and periodic floor work solely from official solicitation files. Unverified round placeholders or default photo estimates are strictly prohibited (<code>Zero Synthetic Data Rule</code>); every record must carry an explicit source tag (<code>data_provenance</code>).</li>
+            <li><strong>Insurance Timing Gate (At Bid vs. Prior to PO Start):</strong> Distinguish upfront broker-signed insurance commitments required at submittal from multi-vendor Approved Vendor Pools (such as Frisco ISD <code>RFP 888-2026-05-32</code>) where full Workers' Comp, <code>$1M</code> Auto, and Umbrella endorsements are required only <em>before work starts under a Purchase Order</em> (zero upfront policy cost to bid).</li>
+            <li><strong>Contract Traps &amp; Interlocal Leverage:</strong> Flag automatic disqualification traps (mandatory signature pages, forbidden vendor T&amp;Cs, ACH voided-check rules, SB 571 / <code>TEC &sect;22.0834</code> &amp; <code>&sect;22A.055</code> school background checks, no-advertising clauses) and preserve Texas interlocal/cooperative piggybacking clauses whenever offered.</li>
+        </ol>
+        <p><strong>Capability Statement Hygiene &amp; Enterprise Packet Auto-Filler Standard:</strong> Public capability statements (<code>HWB-2026-Capability-Statement_12-01-2026.pdf</code>) must display HWB's current Dallas headquarters/mailing address, verified UEI/CAGE, and NAICS/NIGP/UNSPSC codes while <strong>never</strong> exposing raw EINs, Sales Tax IDs, or insurance policy numbers. Sworn government certifications (<code>W-9</code>, <code>Form CIQ</code>, <code>Felony Conviction</code>, <code>TEC &sect;22A.055</code>, <code>Standard Requirements</code>) require a strict human CEO signature gate. Planned next-phase Bid Desk engineering will add a PostgreSQL Master Vendor Vault using HWB's existing AES-256 (<code>MultiFernet</code>) encryption layer to auto-map native PDF form widgets with one click from the web dashboard.</p>
+
         <h2>12.0 Revision History</h2>
         <table>
             <thead>
@@ -475,6 +486,12 @@ flowchart LR
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td>4.0.0</td>
+                    <td>12/01/2026</td>
+                    <td>George (Systems Architect)</td>
+                    <td>Added Section 11.6 codifying the Enterprise Institutional Bidding Platform (Phases 1–4 / Migration 060), Universal 5-Point Bid Audit, verified 2026 registrations (UEI WLKCCBGQ9389 / CAGE 880P5 / IonWave HBWCCC), Zero Synthetic Bid Data purification (BUG-195), insurance timing gate (City of Irving 007LR-27 NO-GO vs. Frisco ISD RFP 888-2026-05-32 STRONG GO &amp; TIPS 261101), Capability Statement data-hygiene standard, and Human Signature Gate / Enterprise Bid Packet Auto-Filler roadmap. Approved by Humberto Dominguez, CEO.</td>
+                </tr>
                 <tr>
                     <td>3.0.0</td>
                     <td>10/24/2026</td>

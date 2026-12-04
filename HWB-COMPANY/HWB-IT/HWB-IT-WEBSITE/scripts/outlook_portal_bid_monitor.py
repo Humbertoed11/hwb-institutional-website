@@ -258,13 +258,13 @@ def run_outlook_portal_monitor(days: int = 14, send_telegram: bool = True) -> Di
                                 portal_doc_id, procurement_officer, officer_email,
                                 cleanable_sqft, facilities_count, published_budget,
                                 hwb_bid_total, monthly_base_rate, annual_base_rate, hourly_porter_rate,
-                                status, compliance_status, rfp_url, notes, tenant_id
+                                status, compliance_status, rfp_url, notes
                             ) VALUES (
                                 %s, %s, %s, 'Public Portal / Cooperative', %s,
                                 %s, %s, %s,
                                 0, 1, 0.00, 0.00, 0.00, 0.00, 0.00,
                                 'Opportunity Scouting', 'Auto-Captured via Outlook Portal Monitor',
-                                %s, %s, 1
+                                %s, %s
                             ) RETURNING id;
                             """,
                             (

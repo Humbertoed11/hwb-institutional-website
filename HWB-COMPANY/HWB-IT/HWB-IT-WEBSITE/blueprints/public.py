@@ -897,7 +897,7 @@ def services_construction():
 
 _VERIFIED_GHS_CHEMICALS = [
     {
-        'name': 'Zep Pet & Stain Carpet Shampoo (SAFE-001)',
+        'name': 'Zep Pet & Stain Carpet Shampoo',
         'product_id': 'SAFE-001',
         'hazard_level': 'Minimal',
         'intended_use': 'Commercial Carpet & Upholstery Extraction',
@@ -908,56 +908,91 @@ _VERIFIED_GHS_CHEMICALS = [
         'product_id': 'SAFE-002',
         'hazard_level': 'Low',
         'intended_use': 'Clinical & Restroom High-Touch Disinfection',
-        'sds_link': '/static/sds_files/zeppetshampoo.pdf',
+        'sds_link': None,
     },
     {
         'name': 'Neutral pH Daily Floor Cleaner (Green Seal GS-37)',
         'product_id': 'SAFE-003',
         'hazard_level': 'Minimal',
         'intended_use': 'Daily VCT, Terrazzo & Sealed Concrete Maintenance',
-        'sds_link': '/static/sds_files/zeppetshampoo.pdf',
+        'sds_link': None,
     },
     {
         'name': 'Peroxide Multi-Surface Glass & Stainless Cleaner',
         'product_id': 'SAFE-004',
         'hazard_level': 'Minimal',
         'intended_use': 'Streak-Free Interior Glass, Mirrors & Brightwork',
-        'sds_link': '/static/sds_files/zeppetshampoo.pdf',
+        'sds_link': None,
     },
 ]
 
 @public_bp.route('/compliance', endpoint='compliance')
 def compliance():
-    chemicals = list(_VERIFIED_GHS_CHEMICALS)
+    def _verify_sds_link(raw_link):
+        link = (raw_link or '').strip()
+        if not link:
+            return None
+        if link.startswith('/static/'):
+            rel_static = link[len('/static/'):].lstrip('/')
+            abs_static = os.path.normpath(os.path.join(current_app.static_folder, rel_static))
+            if abs_static.startswith(os.path.normpath(current_app.static_folder)) and os.path.isfile(abs_static):
+                return link
+            return None
+        return link
+
+    chemicals = []
+    seen_ids = set()
+    seen_names = set()
     conn = None
     try:
         conn = get_db(current_app.config.get('DATABASE_URL'))
         cur = conn.cursor()
-        cur.execute('SELECT name, COALESCE(NULLIF(product_id, \'\'), process_id, \'SAFE-001\') AS product_id, COALESCE(hazard_level, \'Minimal\') AS hazard_level, COALESCE(intended_use, \'Commercial Sanitation\') AS intended_use, COALESCE(sds_link, \'/static/sds_files/zeppetshampoo.pdf\') AS sds_link FROM "Chemicals" ORDER BY id ASC')
+        cur.execute('SELECT name, COALESCE(NULLIF(product_id, \'\'), process_id, \'SAFE-001\') AS product_id, COALESCE(hazard_level, \'Minimal\') AS hazard_level, COALESCE(intended_use, \'Commercial Sanitation\') AS intended_use, sds_link FROM "Chemicals" ORDER BY id ASC')
         rows = cur.fetchall()
-        if rows:
-            db_chems = []
-            for r in rows:
-                if isinstance(r, dict):
-                    db_chems.append(r)
-                else:
-                    db_chems.append({
-                        'name': r[0],
-                        'product_id': r[1],
-                        'hazard_level': r[2],
-                        'intended_use': r[3],
-                        'sds_link': r[4],
-                    })
-            existing_names = {c['name'].lower() for c in db_chems}
-            for fallback_c in _VERIFIED_GHS_CHEMICALS:
-                if fallback_c['name'].lower() not in existing_names:
-                    db_chems.append(fallback_c)
-            chemicals = db_chems
+        for r in rows or []:
+            row_dict = dict(r) if isinstance(r, dict) else {
+                'name': r[0],
+                'product_id': r[1],
+                'hazard_level': r[2],
+                'intended_use': r[3],
+                'sds_link': r[4],
+            }
+            pid = (row_dict.get('product_id') or '').strip().upper()
+            raw_name = (row_dict.get('name') or '').strip()
+            # Normalize lowercase SAFE-001 DB seed name cleanly while avoiding duplicate entries (BUG-197 Track 9)
+            if pid == 'SAFE-001' and raw_name.lower() == 'zep pet carpet shampoo':
+                raw_name = 'Zep Pet & Stain Carpet Shampoo'
+            if (pid and pid in seen_ids) or raw_name.lower() in seen_names:
+                continue
+            if pid:
+                seen_ids.add(pid)
+            seen_names.add(raw_name.lower())
+            chemicals.append({
+                'name': raw_name,
+                'product_id': pid or 'SAFE-001',
+                'hazard_level': row_dict.get('hazard_level') or 'Minimal',
+                'intended_use': row_dict.get('intended_use') or 'Commercial Sanitation',
+                'sds_link': _verify_sds_link(row_dict.get('sds_link')),
+            })
     except Exception:
         pass
     finally:
         if conn:
             conn.close()
+
+    for fallback_c in _VERIFIED_GHS_CHEMICALS:
+        pid = (fallback_c.get('product_id') or '').strip().upper()
+        name_low = fallback_c['name'].lower()
+        if (pid and pid in seen_ids) or name_low in seen_names:
+            continue
+        if pid:
+            seen_ids.add(pid)
+        seen_names.add(name_low)
+        chemicals.append({
+            **fallback_c,
+            'sds_link': _verify_sds_link(fallback_c.get('sds_link')),
+        })
+
     return render_template('compliance.html', chemicals=chemicals)
 
 @public_bp.route('/ehsq', endpoint='ehsq')
@@ -1724,6 +1759,11 @@ def trust_center():
     """
     return render_template('trust_center.html')
 
+@public_bp.route('/institutional', endpoint='institutional_redirect')
+def institutional_redirect():
+    """Canonical redirect from /institutional to the Institutional Trust Center (BUG-197 Track 8)."""
+    return redirect(url_for('public.trust_center'), code=301)
+
 @public_bp.route('/locations/<city>', endpoint='location_page')
 def location_page(city):
     from core.services.seo_media_engine import SEOMediaEngine
@@ -1792,7 +1832,7 @@ def facility_page(facility_slug: str):
         for f in FACILITIES_DATA.values()
     ]
     prefill_city = (request.args.get('city') or '').strip()[:80]
-    mapped_chip = QUOTE_FACILITY_CHIP_MAP.get(slug_clean, 'office')
+    mapped_chip = 'schools-education' if slug_clean == 'schools-education' else QUOTE_FACILITY_CHIP_MAP.get(slug_clean, 'office')
     return render_template(
         'facility.html',
         data=data,

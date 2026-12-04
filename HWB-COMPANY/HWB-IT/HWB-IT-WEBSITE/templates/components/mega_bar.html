@@ -1,26 +1,110 @@
 <!-- 2026 Official Company Menu (Sigmaquality Standard) -->
-<div class="top-utility-bar" {% if current_user.is_authenticated %}style="background: #ffffff; border-bottom: 1px solid var(--slate-200); padding: 0.5rem clamp(12px, 3vw, 40px); width: 100%; max-width: 100vw; overflow-x: auto; box-sizing: border-box; color: #0f172a;"{% endif %}>
-    <div class="{% if current_user.is_authenticated %}utility-fluid-container{% else %}header-container{% endif %}" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+<style>
+.top-utility-bar .bo-utility-inner {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 0.65rem;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+.top-utility-bar .bo-utility-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.55rem;
+    flex-wrap: wrap !important;
+    justify-content: flex-end;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+@media (max-width: 1380px) and (min-width: 1025px) {
+    header.main-header .header-container {
+        gap: 1rem !important;
+        padding: 0 20px !important;
+        box-sizing: border-box !important;
+    }
+    header.main-header .desktop-nav {
+        gap: 1.15rem !important;
+    }
+    header.main-header .desktop-ease-controls {
+        gap: 0.9rem !important;
+    }
+}
+@media (max-width: 900px) {
+    .top-utility-bar.bo-auth-utility {
+        padding: 0.5rem 12px !important;
+        overflow-x: visible !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        box-sizing: border-box !important;
+    }
+    .top-utility-bar .bo-utility-inner {
+        gap: 0.45rem !important;
+        flex-wrap: wrap !important;
+        width: 100% !important;
+        max-width: calc(100vw - 24px) !important;
+        min-width: 0 !important;
+    }
+    .top-utility-bar .bo-utility-actions {
+        width: 100% !important;
+        max-width: calc(100vw - 24px) !important;
+        min-width: 0 !important;
+        justify-content: flex-start !important;
+        gap: 0.4rem !important;
+        flex-wrap: wrap !important;
+    }
+    .top-utility-bar .bo-utility-actions .isc-btn {
+        height: 30px !important;
+        padding: 0 0.55rem !important;
+        font-size: 0.68rem !important;
+        white-space: nowrap;
+    }
+    .bo-utility-user {
+        margin-left: 0 !important;
+        text-align: left !important;
+    }
+    .bo-utility-sublabel {
+        display: none !important;
+    }
+}
+@media (max-width: 480px) {
+    .bo-utility-brand-tag {
+        padding-left: 0.55rem !important;
+        margin-left: 0.55rem !important;
+        font-size: 0.68rem !important;
+        letter-spacing: 0.05em !important;
+    }
+    .top-utility-bar .bo-utility-actions .isc-btn {
+        height: 28px !important;
+        padding: 0 0.45rem !important;
+        font-size: 0.64rem !important;
+    }
+}
+</style>
+<div class="top-utility-bar {% if current_user.is_authenticated %}bo-auth-utility{% endif %}" {% if current_user.is_authenticated %}style="background: #ffffff; border-bottom: 1px solid var(--slate-200); padding: 0.5rem clamp(12px, 3vw, 40px); width: 100%; max-width: 100vw; box-sizing: border-box; color: #0f172a;"{% endif %}>
+    <div class="{% if current_user.is_authenticated %}utility-fluid-container bo-utility-inner{% else %}header-container{% endif %}" {% if not current_user.is_authenticated %}style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;"{% endif %}>
         {% if nav_access.is_sales %}
             <!-- Outside Sales Desk Utility Bar -->
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0;">
                 <a href="{{ url_for('sales_desk') }}" style="display: flex; align-items: center; text-decoration: none;">
                     <img src="{{ url_for('static', filename='logo_standard.png') }}" alt="HWB" style="height: 28px;">
-                    <span style="font-weight: 900; color: #0f172a; font-size: 0.75rem; text-transform: uppercase; border-left: 2px solid var(--slate-200); padding-left: 0.75rem; margin-left: 0.75rem; letter-spacing: 0.08em; white-space: nowrap;">
+                    <span class="bo-utility-brand-tag" style="font-weight: 900; color: #0f172a; font-size: 0.75rem; text-transform: uppercase; border-left: 2px solid var(--slate-200); padding-left: 0.75rem; margin-left: 0.75rem; letter-spacing: 0.08em; white-space: nowrap;">
                         Outside Sales Desk
                     </span>
                 </a>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0;">
+            <div class="bo-utility-actions">
                 <a href="{{ url_for('sales_desk') }}" style="font-size: 0.75rem; font-weight: 800; color: #1e3a8a; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 0.35rem 0.75rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px;">
                     <i class="fas fa-th-large"></i> My Territory Queue
                 </a>
                 <a href="{{ url_for('public.application_manual', topic='leads', _anchor='chapter-2') }}" id="utility-sales-app-manual-btn" class="isc-btn isc-btn-outline hwb-app-manual-link" style="height: 32px; font-size: 0.75rem; font-weight: 700; color: #2563eb; border-color: #93c5fd; background: #eff6ff; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0 0.85rem; border-radius: 6px; text-decoration: none;" title="Software & Backoffice Application Operating Guide">
                     <i class="fas fa-desktop" style="color: #2563eb;"></i> App Manual
                 </a>
-                <div style="display: flex; flex-direction: column; text-align: right;">
+                <div class="bo-utility-user" style="display: flex; flex-direction: column; text-align: right;">
                     <span style="font-size: 0.7rem; font-weight: 800; color: var(--brand); text-transform: uppercase;">{{ current_user.username }}</span>
-                    <span style="font-size: 0.65rem; color: #64748b; font-weight: 700;">Outside Sales</span>
+                    <span class="bo-utility-sublabel" style="font-size: 0.65rem; color: #64748b; font-weight: 700;">Outside Sales</span>
                 </div>
                 <a href="{{ url_for('logout') }}" class="isc-btn isc-btn-outline" style="height: 32px; border-color: #fca5a5; color: #ef4444 !important; font-size: 0.7rem; padding: 0 1rem; border-radius: 6px; text-decoration: none; font-weight: 800; background: #ffffff;">
                     <i class="fas fa-power-off" style="margin-right: 6px;"></i> Logout
@@ -30,10 +114,10 @@
             <!-- Clean Admin Header Look -->
             {% set is_in_backoffice = (request.path.startswith('/admin') or 'operations.' in (request.endpoint or '') or request.endpoint in ['sales_desk', 'calculator', 'csi_map', 'sigmajan_lab']) %}
             {% set is_in_manual = ('manual' in (request.endpoint or '') or 'sop' in (request.endpoint or '')) %}
-            <div style="display: flex; align-items: center; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0;">
                 <a href="{{ url_for('admin_operations') if is_in_backoffice else '/' }}" style="display: flex; align-items: center; text-decoration: none;">
                     <img src="{{ url_for('static', filename='logo_standard.png') }}" alt="HWB" style="height: 28px;">
-                    <span style="font-weight: 900; color: #0f172a; font-size: 0.75rem; text-transform: uppercase; border-left: 2px solid var(--slate-200); padding-left: 1rem; margin-left: 1rem; letter-spacing: 0.1em;">
+                    <span class="bo-utility-brand-tag" style="font-weight: 900; color: #0f172a; font-size: 0.75rem; text-transform: uppercase; border-left: 2px solid var(--slate-200); padding-left: 1rem; margin-left: 1rem; letter-spacing: 0.1em; white-space: nowrap;">
                         {% if is_in_manual %}
                             Institutional Manual
                         {% elif is_in_backoffice %}
@@ -44,7 +128,7 @@
                     </span>
                 </a>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div class="bo-utility-actions">
                 {% if not is_in_backoffice %}
                 <a href="{{ url_for('admin_operations') }}" id="utility-backoffice-btn" class="isc-btn isc-btn-outline" style="height: 32px; font-size: 0.75rem; font-weight: 700; color: #0f172a; border-color: #cbd5e1; background: #ffffff; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0 0.85rem; border-radius: 6px; text-decoration: none;" title="Return to Backoffice Operations Control">
                     <i class="fas fa-arrow-left" style="color: var(--brand);"></i> Operations Center
@@ -58,9 +142,9 @@
                     <i class="fas fa-book-bookmark" style="color: #64748b;"></i> Entire QMS Manual
                 </a>
                 {% endif %}
-                <div style="display: flex; flex-direction: column; text-align: right; margin-left: 0.5rem;">
+                <div class="bo-utility-user" style="display: flex; flex-direction: column; text-align: right; margin-left: 0.5rem;">
                     <span style="font-size: 0.7rem; font-weight: 800; color: var(--brand); text-transform: uppercase;">{{ current_user.username }}</span>
-                    <span style="font-size: 0.65rem; color: #64748b; font-weight: 700;">HWB Authorized Session</span>
+                    <span class="bo-utility-sublabel" style="font-size: 0.65rem; color: #64748b; font-weight: 700;">HWB Authorized Session</span>
                 </div>
                 <a href="{{ url_for('logout') }}" class="isc-btn isc-btn-outline" style="height: 32px; border-color: #fca5a5; color: #ef4444 !important; font-size: 0.7rem; padding: 0 1rem; border-radius: 6px; text-decoration: none; font-weight: 800; background: #ffffff;">
                     <i class="fas fa-power-off" style="margin-right: 6px;"></i> Logout
@@ -188,6 +272,7 @@
                 </div>
             </div>
 
+            <a href="{{ url_for('public.trust_center') }}">Trust Center</a>
             <a href="{{ url_for('about') }}">About Us</a>
             <a href="{{ url_for('work_with_us') }}">Work With Us</a>
 
@@ -368,6 +453,7 @@
         <a href="{{ url_for('location_page', city='mckinney') }}" class="sub-link" onclick="toggleMobileMenu()">McKinney</a>
 
         <div class="mobile-menu-section-label">Company</div>
+        <a href="{{ url_for('public.trust_center') }}" class="sub-link" onclick="toggleMobileMenu()">Trust Center &amp; Institutional</a>
         <a href="{{ url_for('about') }}" onclick="toggleMobileMenu()">About Us</a>
         <a href="{{ url_for('work_with_us') }}" class="sub-link" style="color: var(--brand); font-weight: 800;" onclick="toggleMobileMenu()"><i class="fas fa-users-cog"></i> Work With Us</a>
     </div>

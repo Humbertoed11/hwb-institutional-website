@@ -1228,9 +1228,38 @@ nav a:hover {
 
 .compliance-grid {
     display: grid;
-    grid-template-columns: 1.5fr 1fr;
-    gap: 3rem;
-    margin-bottom: 8rem;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    margin-bottom: 6rem;
+    max-width: 1240px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0 1.5rem;
+    box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+    .compliance-view {
+        padding: 2rem 0;
+    }
+    .compliance-hero {
+        margin-bottom: 2rem;
+        padding: 0 1rem;
+    }
+    .compliance-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        margin-bottom: 3rem;
+        padding: 0 1rem;
+    }
+    .osha-box, .sds-box {
+        padding: 1.5rem 1.25rem !important;
+        border-radius: 16px !important;
+    }
+    .sds-item {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
 }
 
 .osha-box, .sds-box {
@@ -1324,6 +1353,8 @@ nav a:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .btn-mini:hover {
@@ -2984,18 +3015,58 @@ header.main-header {
    ========================================================================== */
 .sigma-quote-split-container {
     display: grid;
-    grid-template-columns: 65% 35%;
+    grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
     gap: 2.25rem;
     align-items: start;
     margin-top: 1rem;
+    box-sizing: border-box;
 }
 
 .sigma-quote-main-card {
     background: #ffffff;
     border: 1px solid var(--hwb-border, #e2e8f0);
     border-radius: 12px;
-    padding: 2.75rem 2.5rem;
+    padding: 2.5rem 2.25rem;
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* BUG-197 Track 7: Keep /get-quote single-column vertical flow with clean 2x2 rows and static submit bar */
+.sigma-quote-main-card .sigma-form-section,
+#quote-form-page .sigma-form-section {
+    display: block !important;
+    grid-template-columns: none !important;
+    gap: 0 !important;
+}
+
+.sigma-quote-main-card .sigma-form-actions,
+#quote-form-page .sigma-form-actions {
+    position: static !important;
+    bottom: auto !important;
+    z-index: auto !important;
+    background: transparent !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.sigma-quote-main-card .sigma-form-row-2,
+.sigma-quote-main-card .sigma-form-row-asym {
+    min-width: 0;
+}
+
+.sigma-quote-main-card .sigma-field {
+    min-width: 0;
+}
+
+@media (max-width: 1024px) {
+    .sigma-quote-split-container {
+        grid-template-columns: 1fr;
+        gap: 1.75rem;
+    }
 }
 
 .sigma-quote-sidebar {

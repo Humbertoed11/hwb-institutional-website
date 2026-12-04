@@ -265,16 +265,17 @@ def seed_verified_bids(conn):
     conn.commit()
     print(f"[SigmaFidelity] Successfully seeded {len(verified_records)} active commercial construction bids.")
 
-def sync_inbound_graph_bids(conn):
+def sync_inbound_graph_bids(conn, days: int = 21):
     token = get_graph_token()
     if not token:
         print("[SigmaFidelity] Skipping Graph API sync - no token available.")
         return
 
     headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
+    cutoff_dt = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=max(days, 1))).strftime('%Y-%m-%dT%H:%M:%SZ')
     url = f'https://graph.microsoft.com/v1.0/users/{USER_EMAIL}/messages'
     params = {
-        '$filter': 'receivedDateTime ge 2026-07-01T00:00:00Z',
+        '$filter': f'receivedDateTime ge {cutoff_dt}',
         '$select': 'id,subject,from,receivedDateTime,bodyPreview',
         '$top': '100',
         '$orderby': 'receivedDateTime desc'
@@ -286,20 +287,24 @@ def sync_inbound_graph_bids(conn):
             print(f"[SigmaFidelity] Graph API returned status {res.status_code}: {res.text}")
             return
         messages = res.json().get('value', [])
-        print(f"[SigmaFidelity] Scanned {len(messages)} recent emails for new GC bid invites.")
+        print(f"[SigmaFidelity] Scanned {len(messages)} recent emails (last {days}d) for new GC bid invites.")
 
         gc_terms = ['buildingconnected', 'planroom', 'reproconnect', 'final clean', 'rough clean', 'construction clean', 'invitation to bid', 'itb', 'bid due', 'subcontractor bid']
 
         new_gc_bids = 0
         with conn.cursor() as cur:
             for m in messages:
-                subj = m.get('subject', '')
+                subj = (m.get('subject') or '').strip()
                 sender_info = m.get('from', {}).get('emailAddress', {})
-                sender = sender_info.get('address', '')
-                name = sender_info.get('name', '')
-                body = m.get('bodyPreview', '')
+                sender = (sender_info.get('address') or '').strip()
+                name = (sender_info.get('name') or '').strip()
+                body = (m.get('bodyPreview') or '').strip()
                 msg_id = m.get('id')
                 recv_dt = m.get('receivedDateTime')
+
+                # Never self-ingest internal HWB emails or notifications
+                if sender.lower().endswith('@hwbcleaning.com'):
+                    continue
 
                 combined = f"{subj} {sender} {name} {body}".lower()
                 if any(term in combined for term in gc_terms):
@@ -307,20 +312,24 @@ def sync_inbound_graph_bids(conn):
                     exists = cur.fetchone()
                     if not exists:
                         platform = 'BuildingConnected' if 'buildingconnected' in combined else 'Planroom'
-                        
-                        # Extract project name from body if subject is generic
-                        real_pname = subj[:200]
-                        m_p = re.search(r"(?:Project Name|Project):\s*([^\n\r]+)", body, re.IGNORECASE)
+
+                        # Clean single-line project name extraction (BUG-195 guard against \r\n garble)
+                        real_pname = re.sub(r'\s+', ' ', subj)[:200].strip()
+                        m_p = re.search(r"(?:Project Name|Project):[ \t]*([^\n\r]{6,160})", body, re.IGNORECASE)
                         if m_p:
-                            real_pname = m_p.group(1).strip()
+                            cand = re.sub(r'\s+', ' ', m_p.group(1)).strip()
+                            if len(cand) >= 6:
+                                real_pname = cand
                         elif any(g in subj.upper() for g in ["COMPETITIVE SEALED PROPOSAL", "INVITATION TO BID", "BID INVITE", "CURRENTLY BIDDING"]):
-                            code_match = re.search(r"((?:FWISD|TEA|RFP|CSP|ISD)\s*[0-9A-Z\s-]+)", body)
-                            if code_match and len(code_match.group(1).strip()) > 5:
-                                real_pname = code_match.group(1).strip()
+                            code_match = re.search(r"((?:FWISD|TEA|RFP|CSP|ISD)[ \t]*[0-9A-Z][0-9A-Z \t-]{4,40})", body)
+                            if code_match:
+                                cand = re.sub(r'\s+', ' ', code_match.group(1)).strip()
+                                if len(cand) >= 8:
+                                    real_pname = cand
 
                         # Extract location
-                        loc_match = re.search(r"(?:Location|Address):\s*([^\n\r]+)", body, re.IGNORECASE)
-                        loc_str = loc_match.group(1).strip() if loc_match else None
+                        loc_match = re.search(r"(?:Location|Address):[ \t]*([^\n\r]{4,160})", body, re.IGNORECASE)
+                        loc_str = re.sub(r'\s+', ' ', loc_match.group(1)).strip() if loc_match else None
 
                         cur.execute('''
                             INSERT INTO "ConstructionBids" (
@@ -361,11 +370,20 @@ def sync_inbound_graph_bids(conn):
         print(f"[SigmaFidelity] Error during Graph API sync: {e}")
 
 if __name__ == '__main__':
+    live_only = '--live-only' in sys.argv
+    days_arg = 21
+    for i, a in enumerate(sys.argv):
+        if a == '--days' and i + 1 < len(sys.argv):
+            try:
+                days_arg = int(sys.argv[i + 1])
+            except ValueError:
+                pass
     conn = psycopg2.connect(DB_URL)
     try:
         init_db(conn)
-        seed_verified_bids(conn)
-        sync_inbound_graph_bids(conn)
+        if not live_only:
+            seed_verified_bids(conn)
+        sync_inbound_graph_bids(conn, days=days_arg)
     finally:
         conn.close()
     print("[SigmaFidelity] GC Bids Sync Execution Complete.")
