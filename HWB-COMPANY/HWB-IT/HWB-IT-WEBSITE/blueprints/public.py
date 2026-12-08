@@ -788,6 +788,16 @@ FACILITIES_DATA = {
         ],
         'youtube_videos': [
             {
+                'id': 'xGupIZMUKoU',
+                'title': 'Why Commercial Floor Scrubbers Leave Streaks (Tennant M20/S20 Fix)',
+                'description': 'Learn the 5-point pre-shift check HWB crews run on Tennant M20 and Tennant S20 ride-on floor scrubbers across Dallas-Fort Worth and Texas distribution warehouses so concrete aisles dry clean and streak-free on the first pass.',
+                'upload_date': '2026-12-08T03:26:12Z',
+                'duration': 'PT5M43S',
+                'thumbnail_url': 'https://i.ytimg.com/vi/xGupIZMUKoU/maxresdefault.jpg',
+                'watch_url': 'https://www.youtube.com/watch?v=xGupIZMUKoU',
+                'transcript': 'When a heavy ride-on floor scrubber leaves a wet streak across a concrete warehouse floor, it creates a forklift slip hazard and wastes crew hours going back over the same lane twice. Nine times out of ten, the fix takes under two minutes right on the warehouse floor. Today we walk through the five-point pre-shift check HWB Cleaning Services runs on heavy machines like the Tennant M20 and Tennant S20 across Dallas-Fort Worth and Texas. Check one: inspect and wipe the rear squeegee blade for zip ties, pallet splinters, shrink wrap, or a rounded rubber edge, and flip or replace the blade when worn. Check two: dry sweep concrete aisles first with a ride-on sweeper like the Tennant S20 so dust and splinters do not turn into gray mud or damage forklift tires. Check three: inspect the recovery tank lid rubber gasket, rinse the debris screen, and check the squeegee vacuum hose for tears or loose cuffs. Check four: use a properly measured low-foam commercial concrete degreaser instead of high-foam or excess soap that trips the vacuum shutoff float and leaves sticky film, and check brush bristle wear weekly. Check five: adjust squeegee pitch so the rear blade flexes evenly across the slab and run a 20-foot bone-dry test pass.'
+            },
+            {
                 'id': 'Rxe-kpalSjA',
                 'title': 'Scrubbing 24/7 Warehouse Floors with Tennant M20 & S20 Heavy Machines',
                 'description': 'Live footage of HWB commercial floor crews scrubbing active concrete warehouse lanes in Dallas-Fort Worth with Tennant M20 and S20 machines.',
