@@ -19,7 +19,7 @@ def check_onenote_access():
         headers = {"Authorization": f"Bearer {token}"}
         
         # Try to list notebooks
-        endpoint = "https://graph.microsoft.com/v1.0/users/humbertoed@hwbcleaning.com/onenote/notebooks"
+        endpoint = "https://graph.microsoft.com/v1.0/users/hdominguez@hwbcleaning.com/onenote/notebooks"
         response = requests.get(endpoint, headers=headers)
         
         if response.status_code == 200:

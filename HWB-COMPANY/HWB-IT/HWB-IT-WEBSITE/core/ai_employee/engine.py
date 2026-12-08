@@ -401,9 +401,10 @@ class HWBEnterpriseAIEmployee:
                     ),
                 )
             conn.commit()
-        except Exception:
+        except Exception as exc:
             if conn:
                 conn.rollback()
+            print(f"[AI EMPLOYEE] set_working_desk error: {exc}", flush=True)
         finally:
             self._put_conn(conn)
 
@@ -472,9 +473,10 @@ class HWBEnterpriseAIEmployee:
                     ),
                 )
             conn.commit()
-        except Exception:
+        except Exception as exc:
             if conn:
                 conn.rollback()
+            print(f"[AI EMPLOYEE] set_working_desk error: {exc}", flush=True)
         finally:
             self._put_conn(conn)
 
@@ -492,9 +494,10 @@ class HWBEnterpriseAIEmployee:
                     (chat_id,),
                 )
             conn.commit()
-        except Exception:
+        except Exception as exc:
             if conn:
                 conn.rollback()
+            print(f"[AI EMPLOYEE] set_working_desk error: {exc}", flush=True)
         finally:
             self._put_conn(conn)
 
@@ -1507,6 +1510,92 @@ class HWBEnterpriseAIEmployee:
             parent_u = m_teach.group(2).strip()
             return True, self._save_standing_order_subbrand(sub_b, parent_u, chat_id), None
 
+        # 7. Instant Resend of Last Saved Backoffice Reply ($0.00)
+        if any(
+            k in lower
+            for k in (
+                "resend last",
+                "repeat last",
+                "re-send last",
+                "last answer",
+                "resend that",
+            )
+        ):
+            saved_reply = (desk.get("context_json") or {}).get("last_outbound_reply")
+            if saved_reply:
+                return True, str(saved_reply), None
+
+        # 8. Backoffice Outlook Email, Subcontractor Triage & Offer Assessment (BUG-200)
+        is_email_directive = (
+            any(w in lower for w in ("email", "emails", "inbox", "mailbox"))
+            and any(
+                k in lower
+                for k in (
+                    "check",
+                    "find",
+                    "search",
+                    "assess",
+                    "asses",
+                    "review",
+                    "subcontractor",
+                    "partner",
+                    "offer",
+                    "process",
+                    "pending",
+                    "rest of",
+                    "unread",
+                    "latest",
+                    "recent",
+                    "bid",
+                    "contract",
+                    "from",
+                    "for",
+                )
+            )
+        )
+        if is_email_directive:
+            msg, markup = self.tool_audit_inbox_emails(clean, chat_id)
+            return True, msg, markup
+
+        # 9. Direct Subcontractor / Trade Partner Inspection (even without "email")
+        is_partner_lookup = bool(
+            re.search(r"\bsub[-\s#]*0*(\d{1,5})\b", lower)
+            or (
+                any(
+                    k in lower
+                    for k in (
+                        "subcontractor",
+                        "trade partner",
+                        "1099 partner",
+                        "neatcare",
+                        "kts cleaning",
+                        "oakmont",
+                        "onboarding docs",
+                    )
+                )
+                and any(
+                    a in lower
+                    for a in (
+                        "check",
+                        "review",
+                        "status",
+                        "docs",
+                        "coi",
+                        "w-9",
+                        "w9",
+                        "msa",
+                        "activate",
+                        "approve",
+                        "inspect",
+                        "pending",
+                    )
+                )
+            )
+        )
+        if is_partner_lookup:
+            msg, markup = self.tool_inspect_subcontractor_partner(clean, chat_id)
+            return True, msg, markup
+
         return False, "", None
 
     def _save_standing_order_subbrand(
@@ -1785,6 +1874,139 @@ class HWBEnterpriseAIEmployee:
                     return int(row[0]) + 1
         except Exception:
             pass
+        finally:
+            self._put_conn(conn)
+        return None
+
+    def fetch_retryable_wal_entries(
+        self, max_retries: int = 3, limit: int = 5
+    ) -> List[Dict[str, Any]]:
+        """Fetches recent failed inbound text directives eligible for automatic replay."""
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT id, update_id, message_id, chat_id, raw_text,
+                           event_type, execution_status, retry_count, error_trace, created_at
+                    FROM "TelegramInboundLedger"
+                    WHERE execution_status IN ('FAILED_RETRY_QUEUED', 'DELIVERY_FAILED')
+                      AND event_type = 'message'
+                      AND COALESCE(retry_count, 0) < %s
+                      AND raw_text IS NOT NULL
+                      AND LENGTH(TRIM(raw_text)) > 0
+                      AND created_at >= NOW() - INTERVAL '6 hours'
+                    ORDER BY id ASC
+                    LIMIT %s;
+                    """,
+                    (int(max_retries), int(limit)),
+                )
+                return [dict(r) for r in cur.fetchall()]
+        except Exception as exc:
+            print(f"[WAL REPLAY] Fetch retryable entries warning: {exc}", flush=True)
+            return []
+        finally:
+            self._put_conn(conn)
+
+    def increment_wal_retry(
+        self,
+        wal_id: int,
+        new_status: str,
+        error_trace: Optional[str] = None,
+    ) -> int:
+        """Increments retry_count and updates status on a TelegramInboundLedger row."""
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE "TelegramInboundLedger"
+                    SET retry_count = COALESCE(retry_count, 0) + 1,
+                        execution_status = %s,
+                        error_trace = %s,
+                        completed_at = NOW()
+                    WHERE id = %s
+                    RETURNING retry_count;
+                    """,
+                    (
+                        new_status,
+                        error_trace[:500] if error_trace else None,
+                        int(wal_id),
+                    ),
+                )
+                row = cur.fetchone()
+            conn.commit()
+            return int(row[0]) if row else 1
+        except Exception as exc:
+            if conn:
+                conn.rollback()
+            print(f"[WAL REPLAY] Increment retry warning: {exc}", flush=True)
+            return 1
+        finally:
+            self._put_conn(conn)
+
+    def save_callback_ref(self, short_key: str, full_value: str, max_entries: int = 250) -> None:
+        """Persists short Telegram button tokens in SystemSettings so taps survive container restarts."""
+        if not short_key or not full_value:
+            return
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT value FROM "SystemSettings" WHERE key = %s;',
+                    ("telegram_callback_ref_map",),
+                )
+                row = cur.fetchone()
+                mapping: Dict[str, str] = {}
+                if row and row[0]:
+                    try:
+                        loaded = json.loads(row[0])
+                        if isinstance(loaded, dict):
+                            mapping = loaded
+                    except Exception:
+                        mapping = {}
+                mapping[short_key] = full_value
+                if len(mapping) > max_entries:
+                    keys_to_keep = list(mapping.keys())[-max_entries:]
+                    mapping = {k: mapping[k] for k in keys_to_keep}
+                cur.execute(
+                    """
+                    INSERT INTO "SystemSettings" (key, value)
+                    VALUES (%s, %s)
+                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+                    """,
+                    ("telegram_callback_ref_map", json.dumps(mapping)),
+                )
+            conn.commit()
+        except Exception as exc:
+            if conn:
+                conn.rollback()
+            print(f"[CALLBACK STORE] Persist warning: {exc}", flush=True)
+        finally:
+            self._put_conn(conn)
+
+    def load_callback_ref(self, short_key: str) -> Optional[str]:
+        """Reads a persisted Telegram button token from SystemSettings after restarts."""
+        if not short_key:
+            return None
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT value FROM "SystemSettings" WHERE key = %s;',
+                    ("telegram_callback_ref_map",),
+                )
+                row = cur.fetchone()
+                if row and row[0]:
+                    mapping = json.loads(row[0])
+                    if isinstance(mapping, dict) and short_key in mapping:
+                        return str(mapping[short_key])
+        except Exception as exc:
+            print(f"[CALLBACK STORE] Read warning: {exc}", flush=True)
         finally:
             self._put_conn(conn)
         return None
@@ -2083,6 +2305,615 @@ class HWBEnterpriseAIEmployee:
 
         msg, markup = self.tool_audit_corporate_umbrella(detected_company, chat_id)
         return True, msg, markup
+
+    # ------------------------------------------------------------------
+    # BACKOFFICE OUTLOOK EMAIL & SUBCONTRACTOR TRIAGE ENGINE (BUG-200)
+    # ------------------------------------------------------------------
+
+    def save_last_outbound_reply(
+        self,
+        chat_id: int,
+        reply_text: str,
+        telegram_message_id: Optional[int] = None,
+    ) -> None:
+        """Stores the latest delivered backoffice reply in AIEmployeeWorkingMemory."""
+        if not reply_text:
+            return
+        try:
+            patch: Dict[str, Any] = {
+                "last_outbound_reply": reply_text[:3800],
+                "last_outbound_at": datetime.now().isoformat(),
+            }
+            if telegram_message_id:
+                patch["last_telegram_message_id"] = int(telegram_message_id)
+            self.set_working_desk(chat_id, context_patch=patch)
+        except Exception as exc:
+            print(f"[AI EMPLOYEE] Save outbound reply note: {exc}", flush=True)
+
+    @staticmethod
+    def _clean_email_html(raw_html: str) -> str:
+        """Converts Outlook HTML/text email bodies into compact readable text."""
+        if not raw_html:
+            return ""
+        text = re.sub(
+            r"<(script|style)[^>]*>[\s\S]*?</\1>",
+            " ",
+            raw_html,
+            flags=re.IGNORECASE,
+        )
+        text = re.sub(r"<br\s*/?>|</p>|</div>|</tr>|</li>", "\n", text, flags=re.IGNORECASE)
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = (
+            text.replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&#39;", "'")
+            .replace("&quot;", '"')
+        )
+        text = re.sub(r"[ \t]+", " ", text)
+        text = re.sub(r"\n\s*\n+", "\n", text)
+        return text.strip()
+
+    @staticmethod
+    def _get_graph_token() -> Optional[str]:
+        """Acquires a Microsoft Graph bearer token using HWB env credentials."""
+        cid = os.getenv("GRAPH_API_PROD_APPLICATION_ID")
+        secret = os.getenv("GRAPH_API_PROD_SECRET_VALUE")
+        tid = os.getenv("GRAPH_API_PROD_TENANT_ID")
+        if not cid or not secret or not tid:
+            return None
+        try:
+            import msal
+
+            authority = f"https://login.microsoftonline.com/{tid}"
+            app = msal.ConfidentialClientApplication(
+                cid,
+                authority=authority,
+                client_credential=secret,
+            )
+            result = app.acquire_token_for_client(
+                scopes=["https://graph.microsoft.com/.default"]
+            )
+            return result.get("access_token")
+        except Exception as exc:
+            print(f"[AI EMPLOYEE] Graph token error: {exc}", flush=True)
+            return None
+
+    def _fetch_outlook_inbox_messages(
+        self,
+        search_query: Optional[str] = None,
+        top: int = 12,
+        include_body: bool = True,
+    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        """Reads live Outlook messages via Microsoft Graph in the backoffice."""
+        token = self._get_graph_token()
+        if not token:
+            return [], "Microsoft Graph credentials missing or token failed."
+        user_email = os.getenv("HWB_PRIMARY_MAILBOX", "hdominguez@hwbcleaning.com")
+        headers = {"Authorization": f"Bearer {token}"}
+        select_fields = (
+            "id,subject,from,receivedDateTime,hasAttachments,bodyPreview,body"
+            if include_body
+            else "id,subject,from,receivedDateTime,hasAttachments,bodyPreview"
+        )
+        if search_query:
+            clean_q = search_query.replace('"', "").strip()
+            url = (
+                f"https://graph.microsoft.com/v1.0/users/{user_email}/messages"
+                f'?$search="{clean_q}"&$top={int(top)}&$select={select_fields}'
+            )
+        else:
+            url = (
+                f"https://graph.microsoft.com/v1.0/users/{user_email}"
+                f"/mailFolders/inbox/messages?$top={int(top)}"
+                f"&$orderby=receivedDateTime desc&$select={select_fields}"
+            )
+        try:
+            resp = requests.get(url, headers=headers, timeout=20)
+            if resp.status_code != 200:
+                return [], f"Microsoft Graph HTTP {resp.status_code}"
+            raw_items = resp.json().get("value", []) or []
+            parsed: List[Dict[str, Any]] = []
+            for item in raw_items:
+                sender = (item.get("from") or {}).get("emailAddress") or {}
+                body_content = ((item.get("body") or {}).get("content") or "")
+                cleaned_body = self._clean_email_html(body_content)
+                preview = (item.get("bodyPreview") or "").strip()
+                parsed.append(
+                    {
+                        "id": str(item.get("id") or ""),
+                        "subject": str(item.get("subject") or "(No Subject)"),
+                        "sender_name": str(sender.get("name") or ""),
+                        "sender_email": str(sender.get("address") or ""),
+                        "received_at": str(item.get("receivedDateTime") or ""),
+                        "has_attachments": bool(item.get("hasAttachments")),
+                        "preview": preview[:350],
+                        "body_text": (cleaned_body or preview)[:1800],
+                    }
+                )
+            return parsed, None
+        except Exception as exc:
+            return [], str(exc)
+
+    @staticmethod
+    def _extract_email_search_terms(user_query: str) -> str:
+        """Extracts clean target keywords from a natural-language email request."""
+        lower = (user_query or "").lower()
+        stop_words = {
+            "acknowledged",
+            "check",
+            "my",
+            "the",
+            "rest",
+            "of",
+            "email",
+            "emails",
+            "inbox",
+            "mailbox",
+            "for",
+            "a",
+            "an",
+            "to",
+            "that",
+            "need",
+            "needs",
+            "processing",
+            "process",
+            "assess",
+            "asses",
+            "it",
+            "review",
+            "find",
+            "search",
+            "look",
+            "please",
+            "company",
+            "offer",
+            "any",
+            "recent",
+            "latest",
+            "new",
+            "from",
+            "about",
+            "and",
+            "or",
+            "in",
+            "on",
+            "with",
+            "me",
+            "we",
+            "got",
+            "stating",
+        }
+        tokens = re.findall(r"[a-z0-9@._\-]+", lower)
+        kept = [t for t in tokens if len(t) > 2 and t not in stop_words]
+        return " ".join(kept[:5]).strip()
+
+    def _fetch_subcontractor_db_snapshot(self) -> List[Dict[str, Any]]:
+        """Loads active/pending 1099 subcontractor partner records from PostgreSQL."""
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT sp.id,
+                           sp.company_name,
+                           sp.contact_name,
+                           sp.email,
+                           sp.phone,
+                           sp.status,
+                           sp.onboarding_status,
+                           sp.w9_status,
+                           sp.coi_status,
+                           sp.msa_signed,
+                           sp.dwc83_signed,
+                           sp.created_at,
+                           COUNT(sd.id) AS doc_count
+                    FROM "SubcontractorPartners" sp
+                    LEFT JOIN "SubcontractorDocuments" sd
+                           ON sd.subcontractor_id = sp.id AND sd.is_current = TRUE
+                    GROUP BY sp.id
+                    ORDER BY sp.id DESC
+                    LIMIT 40;
+                    """
+                )
+                return [dict(r) for r in cur.fetchall()]
+        except Exception as exc:
+            print(f"[AI EMPLOYEE] Subcontractor DB snapshot note: {exc}", flush=True)
+            return []
+        finally:
+            self._put_conn(conn)
+
+    def _synthesize_backoffice_email_brief(
+        self,
+        user_query: str,
+        emails: List[Dict[str, Any]],
+        db_context: str,
+        chat_id: int,
+    ) -> Optional[str]:
+        """Uses Gemini 2.5 Flash inside the backoffice to summarize/assess emails."""
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key or self.is_gemini_billing_depleted():
+            return None
+        budget_ok, _ = self.check_finops_budget()
+        if not budget_ok:
+            return None
+
+        model_name = os.getenv("GEMINI_PRIMARY_MODEL", "gemini-2.5-flash")
+        email_blocks: List[str] = []
+        for idx, em in enumerate(emails[:10], 1):
+            email_blocks.append(
+                f"EMAIL {idx}:\n"
+                f"Date: {em.get('received_at')}\n"
+                f"From: {em.get('sender_name')} <{em.get('sender_email')}>\n"
+                f"Subject: {em.get('subject')}\n"
+                f"Attachments: {em.get('has_attachments')}\n"
+                f"Body:\n{em.get('body_text', '')[:900]}\n"
+            )
+
+        prompt = (
+            "You are the Backoffice Operations Analyst for HWB Cleaning Services LLC.\n"
+            "Rules:\n"
+            "- Write in clear, plain Everyday Words (no technical jargon).\n"
+            "- Use a concise, objective 3rd-person executive style.\n"
+            "- Only cite emails, company names, SUB-# IDs, dates, and facts present in the data below.\n"
+            "- Group findings clearly by action priority (Needs Action Now, Follow-Ups/Replies, Bounced/Undeliverable, or Assessment & Red Flags).\n"
+            "- Keep total length under 2,600 characters so it reads cleanly on mobile.\n"
+            "- Use plain text with ALL CAPS section headers and simple dashes (-); do NOT use ** or Markdown syntax.\n\n"
+            f"EXECUTIVE REQUEST:\n{user_query}\n\n"
+            f"LIVE HWB DATABASE CONTEXT:\n{db_context}\n\n"
+            f"LIVE OUTLOOK INBOX EMAILS:\n{''.join(email_blocks)}"
+        )
+
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={api_key}"
+        )
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900},
+        }
+        try:
+            res = requests.post(url, json=payload, timeout=30)
+            if res.status_code == 402:
+                self.trip_gemini_billing_circuit_breaker("HTTP 402 on backoffice email brief")
+                return None
+            if res.status_code != 200:
+                print(
+                    f"[AI EMPLOYEE] Backoffice email Gemini HTTP {res.status_code}",
+                    flush=True,
+                )
+                return None
+            data = res.json()
+            cands = data.get("candidates") or []
+            if not cands:
+                return None
+            parts = (cands[0].get("content") or {}).get("parts") or []
+            text_out = "".join(p.get("text", "") for p in parts).strip()
+            usage = data.get("usageMetadata") or {}
+            in_tok = int(usage.get("promptTokenCount", 0) or 0)
+            out_tok = int(usage.get("candidatesTokenCount", 0) or 0)
+            cost = round((in_tok / 1_000_000) * 0.30 + (out_tok / 1_000_000) * 2.50, 6)
+            self.log_task_budget(
+                chat_id,
+                "BACKOFFICE_EMAIL_AUDIT",
+                model_name,
+                in_tok,
+                out_tok,
+                cost,
+                f"Audited {len(emails)} Outlook emails",
+            )
+            return text_out or None
+        except Exception as exc:
+            print(f"[AI EMPLOYEE] Backoffice email synthesis error: {exc}", flush=True)
+            return None
+
+    def tool_audit_inbox_emails(
+        self, user_query: str, chat_id: int
+    ) -> Tuple[str, Optional[Dict[str, Any]]]:
+        """
+        Shared Backoffice Outlook Email & Subcontractor Triage Tool (BUG-200).
+        Runs identically for Telegram and /api/v1/ai-employee/directive.
+        """
+        lower = (user_query or "").lower()
+        is_sub_triage = any(
+            k in lower
+            for k in (
+                "subcontractor",
+                "sub-contractor",
+                "trade partner",
+                "1099",
+                "onboarding",
+                "sub-",
+            )
+        )
+
+        collected: List[Dict[str, Any]] = []
+        seen_ids: set = set()
+        fetch_error: Optional[str] = None
+
+        def _add_unique(items: List[Dict[str, Any]]) -> None:
+            for item in items:
+                mid = item.get("id") or ""
+                if mid and mid not in seen_ids:
+                    seen_ids.add(mid)
+                    collected.append(item)
+
+        if is_sub_triage:
+            recent_items, err1 = self._fetch_outlook_inbox_messages(
+                search_query=None, top=25, include_body=True
+            )
+            if err1:
+                fetch_error = err1
+            sub_keywords = (
+                "sub-",
+                "subcontractor",
+                "trade partner",
+                "onboarding",
+                "w-9",
+                "w9",
+                "coi",
+                "certificate of insurance",
+                "undeliverable",
+                "neatcare",
+                "kts cleaning",
+                "oakmont",
+                "ana",
+                "pioneer restoration",
+            )
+            for em in recent_items:
+                blob = (
+                    f"{em.get('subject', '')} {em.get('sender_name', '')} "
+                    f"{em.get('sender_email', '')} {em.get('preview', '')}"
+                ).lower()
+                if any(kw in blob for kw in sub_keywords):
+                    _add_unique([em])
+
+            searched_items, err2 = self._fetch_outlook_inbox_messages(
+                search_query="Trade Partner OR Subcontractor OR SUB-",
+                top=12,
+                include_body=True,
+            )
+            if err2 and not fetch_error:
+                fetch_error = err2
+            _add_unique(searched_items)
+        else:
+            search_terms = self._extract_email_search_terms(user_query)
+            if search_terms:
+                found, err1 = self._fetch_outlook_inbox_messages(
+                    search_query=search_terms, top=8, include_body=True
+                )
+                fetch_error = err1
+                _add_unique(found)
+            if not collected:
+                recent_items, err2 = self._fetch_outlook_inbox_messages(
+                    search_query=None, top=12, include_body=True
+                )
+                if err2 and not fetch_error:
+                    fetch_error = err2
+                _add_unique(recent_items)
+
+        if fetch_error and not collected:
+            return (
+                f"⚠️ Backoffice Email Audit Error\n"
+                f"Could not read Outlook inbox via Microsoft Graph: {fetch_error}",
+                None,
+            )
+
+        if not collected:
+            return (
+                "📬 Backoffice Email Audit Complete\n"
+                "No matching emails were found in hdominguez@hwbcleaning.com for that request.",
+                {
+                    "inline_keyboard": [
+                        [
+                            {"text": "📊 Active Bids", "callback_data": "cmd_bids"},
+                            {"text": "📬 Outbox", "callback_data": "cmd_pending"},
+                        ]
+                    ]
+                },
+            )
+
+        # Sort newest first
+        collected.sort(key=lambda x: x.get("received_at", ""), reverse=True)
+
+        db_lines: List[str] = []
+        if is_sub_triage:
+            partners = self._fetch_subcontractor_db_snapshot()
+            for p in partners[:25]:
+                db_lines.append(
+                    f"SUB-#{int(p['id']):04d} | {p.get('company_name')} | "
+                    f"status={p.get('status')} | onboarding={p.get('onboarding_status')} | "
+                    f"w9={p.get('w9_status')} | coi={p.get('coi_status')} | "
+                    f"msa={p.get('msa_signed')} | dwc83={p.get('dwc83_signed')} | "
+                    f"docs={p.get('doc_count')} | email={p.get('email')}"
+                )
+        db_context = "\n".join(db_lines) if db_lines else "No extra DB records loaded."
+
+        ai_brief = self._synthesize_backoffice_email_brief(
+            user_query, collected[:10], db_context, chat_id
+        )
+
+        if ai_brief:
+            header = (
+                "📬 Backoffice Subcontractor Email Audit"
+                if is_sub_triage
+                else "📬 Backoffice Outlook Email Assessment"
+            )
+            full_reply = f"{header} ({len(collected)} emails checked)\n━━━━━━━━━━━━━━━━━━━━━\n{ai_brief}"
+        else:
+            # Deterministic $0.00 fallback if Gemini is offline or budget-capped
+            lines = [
+                f"📬 Backoffice Email Audit ({len(collected)} matching emails)",
+                "━━━━━━━━━━━━━━━━━━━━━",
+            ]
+            for idx, em in enumerate(collected[:8], 1):
+                date_short = (em.get("received_at") or "")[:16].replace("T", " ")
+                lines.append(
+                    f"{idx}. {em.get('subject', '(No Subject)')[:90]}\n"
+                    f"   From: {em.get('sender_name') or em.get('sender_email')} "
+                    f"<{em.get('sender_email')}> | {date_short} UTC\n"
+                    f"   Summary: {em.get('preview', '')[:160]}"
+                )
+            full_reply = "\n".join(lines)
+
+        self.save_last_outbound_reply(chat_id, full_reply)
+
+        safe_buttons = {
+            "inline_keyboard": [
+                [
+                    {"text": "📊 Active Bids", "callback_data": "cmd_bids"},
+                    {"text": "📬 Outbox", "callback_data": "cmd_pending"},
+                ],
+                [
+                    {"text": "🔄 AI Employee Status", "callback_data": "aiemp_status"},
+                ],
+            ]
+        }
+        return full_reply, safe_buttons
+
+    def get_db_environment_info(self) -> Dict[str, Any]:
+        """Reports whether the active engine runs against Live Azure Prod or Local Dev DB."""
+        db_url = (self.db_url or os.getenv("DATABASE_URL") or "").lower()
+        is_azure = "sigmajan-server.postgres.database.azure.com" in db_url
+        max_sub_id = 0
+        sub_count = 0
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor() as cur:
+                cur.execute('SELECT COALESCE(MAX(id), 0), COUNT(*) FROM "SubcontractorPartners";')
+                row = cur.fetchone()
+                if row:
+                    max_sub_id, sub_count = int(row[0] or 0), int(row[1] or 0)
+        except Exception as exc:
+            print(f"[AI EMPLOYEE] DB env info warning: {exc}", flush=True)
+        finally:
+            self._put_conn(conn)
+        return {
+            "is_azure_prod": is_azure,
+            "env_label": "LIVE AZURE PRODUCTION" if is_azure else "LOCAL DEV SANDBOX",
+            "max_sub_id": max_sub_id,
+            "sub_count": sub_count,
+        }
+
+    def tool_inspect_subcontractor_partner(
+        self, user_query: str, chat_id: int
+    ) -> Tuple[str, Optional[Dict[str, Any]]]:
+        """
+        Backoffice Subcontractor Partner Compliance Inspector (Waves 1-3).
+        Checks PostgreSQL SubcontractorPartners + live Outlook onboarding emails
+        and explicitly flags Local Dev vs. Live Azure parity gaps.
+        """
+        env_info = self.get_db_environment_info()
+        m_sub = re.search(r"\bsub[-\s#]*0*(\d{1,5})\b", user_query, re.IGNORECASE)
+        target_id = int(m_sub.group(1)) if m_sub else None
+
+        search_term = f"SUB-{target_id:04d}" if target_id else self._extract_email_search_terms(user_query)
+        matched_rows: List[Dict[str, Any]] = []
+        conn = None
+        try:
+            conn = self._get_conn()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                if target_id is not None:
+                    cur.execute(
+                        """
+                        SELECT sp.id, sp.company_name, sp.contact_name, sp.email, sp.phone,
+                               sp.status, sp.onboarding_status, sp.w9_status, sp.coi_status,
+                               sp.msa_signed, sp.dwc83_signed, COUNT(sd.id) AS doc_count
+                        FROM "SubcontractorPartners" sp
+                        LEFT JOIN "SubcontractorDocuments" sd
+                               ON sd.subcontractor_id = sp.id AND sd.is_current = TRUE
+                        WHERE sp.id = %s
+                        GROUP BY sp.id;
+                        """,
+                        (target_id,),
+                    )
+                    matched_rows = [dict(r) for r in cur.fetchall()]
+                elif search_term:
+                    like_pat = f"%{search_term.split()[0]}%"
+                    cur.execute(
+                        """
+                        SELECT sp.id, sp.company_name, sp.contact_name, sp.email, sp.phone,
+                               sp.status, sp.onboarding_status, sp.w9_status, sp.coi_status,
+                               sp.msa_signed, sp.dwc83_signed, COUNT(sd.id) AS doc_count
+                        FROM "SubcontractorPartners" sp
+                        LEFT JOIN "SubcontractorDocuments" sd
+                               ON sd.subcontractor_id = sp.id AND sd.is_current = TRUE
+                        WHERE sp.company_name ILIKE %s OR sp.contact_name ILIKE %s OR sp.email ILIKE %s
+                        GROUP BY sp.id
+                        ORDER BY sp.id DESC
+                        LIMIT 5;
+                        """,
+                        (like_pat, like_pat, like_pat),
+                    )
+                    matched_rows = [dict(r) for r in cur.fetchall()]
+        except Exception as exc:
+            print(f"[AI EMPLOYEE] Subcontractor lookup warning: {exc}", flush=True)
+        finally:
+            self._put_conn(conn)
+
+        emails, email_err = self._fetch_outlook_inbox_messages(
+            search_query=search_term or "Trade Partner OR Subcontractor",
+            top=6,
+            include_body=True,
+        )
+
+        lines = [
+            f"🤝 Backoffice Subcontractor Inspection ({env_info['env_label']})",
+            "━━━━━━━━━━━━━━━━━━━━━",
+        ]
+
+        if matched_rows:
+            for r in matched_rows:
+                lines.append(
+                    f"• SUB-#{int(r['id']):04d} — {r.get('company_name')}\n"
+                    f"  Contact: {r.get('contact_name') or 'N/A'} | {r.get('email') or 'N/A'}\n"
+                    f"  Status: {r.get('status')} | Onboarding: {r.get('onboarding_status')}\n"
+                    f"  Docs ({r.get('doc_count', 0)}): W-9={r.get('w9_status')} | COI={r.get('coi_status')} | "
+                    f"MSA={'Signed' if r.get('msa_signed') else 'Pending'} | DWC-83={'Signed' if r.get('dwc83_signed') else 'Pending'}"
+                )
+        else:
+            if not env_info["is_azure_prod"] and (
+                (target_id is not None and target_id > env_info["max_sub_id"])
+                or len(emails) > 0
+            ):
+                lines.append(
+                    f"⚠️ Live Azure Parity Notice: Local Dev DB stops at SUB-#{env_info['max_sub_id']:04d} "
+                    f"({env_info['sub_count']} partners). Newer partner records live on Live Azure "
+                    "(https://www.hwbcleaning.com/admin/operations?view=workforce)."
+                )
+            else:
+                lines.append("No matching partner row found in the active PostgreSQL database.")
+
+        if emails:
+            lines.append("\n📬 LIVE OUTLOOK EMAIL TRAIL")
+            for em in emails[:4]:
+                dt_short = (em.get("received_at") or "")[:16].replace("T", " ")
+                lines.append(
+                    f"- {em.get('subject', '(No Subject)')[:85]}\n"
+                    f"  From: {em.get('sender_email')} | {dt_short} UTC\n"
+                    f"  Note: {em.get('preview', '')[:160]}"
+                )
+        elif email_err:
+            lines.append(f"\n⚠️ Outlook Check Note: {email_err}")
+
+        reply_text = "\n".join(lines)
+        self.save_last_outbound_reply(chat_id, reply_text)
+        safe_buttons = {
+            "inline_keyboard": [
+                [
+                    {"text": "📊 Active Bids", "callback_data": "cmd_bids"},
+                    {"text": "📬 Outbox", "callback_data": "cmd_pending"},
+                ],
+                [
+                    {"text": "🔄 AI Employee Status", "callback_data": "aiemp_status"},
+                ],
+            ]
+        }
+        return reply_text, safe_buttons
 
 
 def get_ai_employee() -> HWBEnterpriseAIEmployee:

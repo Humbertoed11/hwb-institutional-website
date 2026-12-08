@@ -9,6 +9,9 @@ Exposes:
 - POST /api/v1/telegram/webhook
 """
 
+import hmac
+import os
+import threading
 from typing import Any, Tuple
 from flask import Blueprint, jsonify, request
 from flask_login import current_user
@@ -103,3 +106,47 @@ def api_rollback_changeset(cs_id: int) -> Tuple[Any, int]:
         jsonify({"status": "success" if ok else "error", "message": msg}),
         200 if ok else 400,
     )
+
+
+@ai_employee_bp.route("/api/v1/telegram/webhook", methods=["POST"])
+def api_telegram_webhook() -> Tuple[Any, int]:
+    """
+    24/7 Cloud-Ready Telegram Webhook Endpoint (BUG-163 / BUG-200).
+    Fails closed (HTTP 403) unless TELEGRAM_WEBHOOK_SECRET is configured and
+    matches X-Telegram-Bot-Api-Secret-Token using constant-time comparison.
+    """
+    expected_secret = (os.getenv("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+    provided_secret = (
+        request.headers.get("X-Telegram-Bot-Api-Secret-Token") or ""
+    ).strip()
+    if not expected_secret or not provided_secret or not hmac.compare_digest(
+        expected_secret, provided_secret
+    ):
+        return jsonify({"status": "error", "message": "Forbidden"}), 403
+
+    update = request.get_json(silent=True)
+    if not isinstance(update, dict) or not (
+        "message" in update or "callback_query" in update
+    ):
+        return jsonify({"status": "ignored", "message": "No actionable update"}), 200
+
+    emp = get_ai_employee()
+    wal_id = emp.record_inbound_wal(update)
+
+    def _run_webhook_update() -> None:
+        try:
+            from scripts import telegram_listener as tl
+
+            tl.safe_process_update(update, wal_id=wal_id)
+        except Exception as exc:
+            print(f"[TELEGRAM WEBHOOK] Async dispatch error: {exc}", flush=True)
+            if wal_id:
+                emp.mark_wal_completed(
+                    wal_id,
+                    execution_status="FAILED_RETRY_QUEUED",
+                    error_trace=str(exc),
+                )
+
+    worker = threading.Thread(target=_run_webhook_update, daemon=True)
+    worker.start()
+    return jsonify({"status": "accepted", "wal_id": wal_id}), 200

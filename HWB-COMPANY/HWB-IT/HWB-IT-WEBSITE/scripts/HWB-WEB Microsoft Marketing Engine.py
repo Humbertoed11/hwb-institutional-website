@@ -12,7 +12,7 @@ load_dotenv()
 CLIENT_ID = os.getenv("GRAPH_API_PROD_APPLICATION_ID")
 CLIENT_SECRET = os.getenv("GRAPH_API_PROD_SECRET_VALUE")
 TENANT_ID = os.getenv("GRAPH_API_PROD_TENANT_ID")
-SENDER_EMAIL = "humbertoed@hwbcleaning.com"
+SENDER_EMAIL = "hdominguez@hwbcleaning.com"
 
 # Institutional Logo Path (Official Webpage Asset)
 LOGO_PATH = os.path.join(os.path.dirname(__file__), "..", "static", "logo_standard.png")
@@ -111,7 +111,7 @@ class MicrosoftMarketingEngine:
                     <div class="institutional-title">
                         <b>HWB Cleaning Services LLC</b><br>
                         Corporate Headquarters<br>
-                        3342 FM 1827 Ste 8d, McKinney, TX 75071<br>
+                        P.O. Box 38465, Dallas, TX 75238<br>
                         Office: (214) 586-0257 | Mobile: (972) 800-7808<br>
                         <a href="https://www.hwbcleaning.com" style="color: #004aad; text-decoration: none;">www.hwbcleaning.com</a>
                     </div>

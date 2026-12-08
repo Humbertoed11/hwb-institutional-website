@@ -22,7 +22,7 @@ def check_tasks_access():
         # Note: Microsoft To Do (Tasks) API often requires user-delegated tokens for the '/me/todo/lists' endpoint.
         # However, for Application permissions, we usually look at Planner or iterate users.
         # We will try the generic users endpoint for tasks.
-        endpoint = "https://graph.microsoft.com/v1.0/users/humbertoed@hwbcleaning.com/todo/lists"
+        endpoint = "https://graph.microsoft.com/v1.0/users/hdominguez@hwbcleaning.com/todo/lists"
         response = requests.get(endpoint, headers=headers)
         
         if response.status_code == 200:

@@ -21,4 +21,7 @@ logs/
 *.log
 *.pem
 *.key
+*youtube_token*
+*.pickle
+*client_secret*
 

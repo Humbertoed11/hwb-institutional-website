@@ -9,7 +9,7 @@ load_dotenv()
 CLIENT_ID = os.getenv("GRAPH_API_PROD_APPLICATION_ID")
 CLIENT_SECRET = os.getenv("GRAPH_API_PROD_SECRET_VALUE")
 TENANT_ID = os.getenv("GRAPH_API_PROD_TENANT_ID")
-CEO_EMAIL = "humbertoed@hwbcleaning.com"
+CEO_EMAIL = "hdominguez@hwbcleaning.com"
 GROUP_ID = "b1ab9c1b-7ccc-4236-a52b-343267b4214b"
 
 AUTHORITY = f"https://login.microsoftonline.com/{TENANT_ID}"

@@ -8,7 +8,7 @@ load_dotenv('.env')
 cid = os.getenv('GRAPH_API_PROD_APPLICATION_ID')
 secret = os.getenv('GRAPH_API_PROD_SECRET_VALUE')
 tid = os.getenv('GRAPH_API_PROD_TENANT_ID')
-user_email = 'humbertoed@hwbcleaning.com'
+user_email = 'hdominguez@hwbcleaning.com'
 
 authority = f'https://login.microsoftonline.com/{tid}'
 app = msal.ConfidentialClientApplication(cid, authority=authority, client_credential=secret)

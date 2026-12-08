@@ -58,4 +58,4 @@ def get_latest_email(user_email):
 
 if __name__ == "__main__":
     # Target the primary user for hwbcleaning.com
-    get_latest_email("humbertoed@hwbcleaning.com")
+    get_latest_email("hdominguez@hwbcleaning.com")

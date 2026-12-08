@@ -577,6 +577,164 @@ class TessaPlatformRegressionSuite(unittest.TestCase):
 
         log_tessa(f"PASS: Lexicon Governance Gate passed: 0 prohibited jargon terms found across {scan_results['scanned_files']} templates and {len(routes)} live rendered routes.")
 
+    # -------------------------------------------------------------
+    def test_12_telegram_verified_messenger_and_backoffice_email_gate(self) -> None:
+        """Tessa Test verifies 64-byte button guard, 3-step delivery fallback, honest WAL status, and backoffice email routing (BUG-200, $0.00)."""
+        log_tessa("Inspecting Module 12: Telegram Verified Messenger & Backoffice Email Contract Gate (BUG-200)")
+        from unittest.mock import MagicMock, patch
+        import importlib
+
+        scripts_dir = os.path.join(APP_DIR, "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        tl = importlib.import_module("telegram_listener")
+        from core.ai_employee import get_ai_employee
+
+        # 1. Verify 152-char Outlook Graph ID compresses cleanly under Telegram's 64-byte cap and resolves back
+        fake_graph_id = "AQMkADUzMmFlYjgyLWM3ZTItNDM3ZC1hYjY2L" + ("X" * 115)
+        self.assertGreater(len(fake_graph_id), 140)
+        short_cb = tl.register_callback_ref("ingest_msg_", fake_graph_id)
+        self.assertLessEqual(
+            len(short_cb.encode("utf-8")),
+            64,
+            f"Callback exceeded Telegram 64-byte cap: {len(short_cb.encode('utf-8'))}B",
+        )
+        self.assertEqual(tl.resolve_callback_ref(short_cb, "ingest_msg_"), fake_graph_id)
+
+        # 2. Verify sanitize_reply_markup repairs or strips any >64-byte button payload
+        bad_markup = {
+            "inline_keyboard": [
+                [{"text": "Ingest", "callback_data": f"ingest_msg_{fake_graph_id}"}],
+                [{"text": "UnknownLong", "callback_data": "x" * 90}],
+                [{"text": "Valid", "callback_data": "cmd_bids"}],
+            ]
+        }
+        clean_markup = tl.sanitize_reply_markup(bad_markup)
+        self.assertIsNotNone(clean_markup)
+        flat_cbs = [b["callback_data"] for row in clean_markup["inline_keyboard"] for b in row]
+        self.assertEqual(len(flat_cbs), 2)
+        for cb in flat_cbs:
+            self.assertLessEqual(len(cb.encode("utf-8")), 64)
+
+        # 3. Verify 3-step self-healing fallback recovers from HTTP 400 and records real message_id
+        resp_400 = MagicMock(status_code=400, text='{"ok":false,"description":"Bad Request: BUTTON_DATA_INVALID"}')
+        resp_400.json.return_value = {"ok": False, "description": "Bad Request: BUTTON_DATA_INVALID"}
+        resp_200 = MagicMock(status_code=200, text='{"ok":true,"result":{"message_id":999123}}')
+        resp_200.json.return_value = {"ok": True, "result": {"message_id": 999123}}
+
+        tl._reset_delivery_tracker()
+        with patch.object(tl.session, "post", side_effect=[resp_400, resp_400, resp_200]):
+            ok = tl.send_telegram_message(
+                8564340073,
+                "Test backoffice reply",
+                reply_markup={"inline_keyboard": [[{"text": "OK", "callback_data": "cmd_bids"}]]},
+                parse_mode="Markdown",
+            )
+        self.assertTrue(ok)
+        self.assertIn(999123, tl.get_delivery_receipt_state()["sent_message_ids"])
+
+        # 4. Verify total send failure returns False and safe_process_update marks DELIVERY_FAILED (never DELIVERED_VERIFIED)
+        tl._reset_delivery_tracker()
+        mock_emp = MagicMock()
+        mock_emp.is_gemini_billing_depleted.return_value = False
+        with patch.object(tl, "get_ai_employee", return_value=mock_emp), \
+             patch.object(tl, "process_message", return_value=None), \
+             patch.object(tl.session, "post", return_value=resp_400):
+            tl.safe_process_update(
+                {"message": {"chat": {"id": 8564340073}, "text": "check emails"}},
+                wal_id=999999,
+            )
+        mock_emp.mark_wal_completed.assert_called_once()
+        wal_kwargs = mock_emp.mark_wal_completed.call_args.kwargs
+        self.assertEqual(wal_kwargs.get("execution_status"), "DELIVERY_FAILED")
+
+        # 5. Verify dead gemini-2.5-pro is no longer configured as TIER_3_PRO primary
+        self.assertNotEqual(tl.HWB_MODEL_TIERS["TIER_3_PRO"]["model"], "gemini-2.5-pro")
+
+        # 6. Verify backoffice engine routes email & subcontractor requests directly in core/ai_employee/engine.py
+        emp = get_ai_employee()
+        with patch.object(emp, "tool_audit_inbox_emails", return_value=("Backoffice OK", None)) as mock_tool:
+            handled, reply, _ = emp.handle_executive_directive(
+                "Check the rest of my emails for subcontractor emails that need processing",
+                8564340073,
+            )
+        self.assertTrue(handled)
+        self.assertEqual(reply, "Backoffice OK")
+        mock_tool.assert_called_once()
+
+        log_tessa("PASS: Telegram Verified Messenger & Backoffice Email Contract Gate verified (6/6 assertions, $0.00).")
+
+    # -------------------------------------------------------------
+    def test_13_telegram_enterprise_resilience_and_webhook_gate(self) -> None:
+        """Tessa Test verifies restart-safe callback tokens, WAL replay cap, SUB-# routing, pool sizing, and fail-closed webhook security ($0.00)."""
+        log_tessa("Inspecting Module 13: Telegram Enterprise Resilience & Webhook Security Gate (Waves 1-3)")
+        from unittest.mock import MagicMock, patch
+        import importlib
+
+        scripts_dir = os.path.join(APP_DIR, "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        tl = importlib.import_module("telegram_listener")
+        from core.ai_employee import get_ai_employee
+
+        emp = get_ai_employee()
+
+        # 1. Verify restart-safe callback token persistence in PostgreSQL SystemSettings
+        persist_id = "AQMkADUzMmFlYjgyLWM3ZTItRESTARTTEST" + ("Z" * 117)
+        short_key = tl.register_callback_ref("ingest_msg_", persist_id)
+        self.assertLessEqual(len(short_key.encode("utf-8")), 64)
+        with tl._CALLBACK_REF_LOCK:
+            tl._CALLBACK_REF_MAP.pop(short_key, None)
+        recovered = tl.resolve_callback_ref(short_key, "ingest_msg_")
+        self.assertEqual(recovered, persist_id, "Callback token failed to survive simulated RAM restart")
+
+        # 2. Verify HTTPAdapter pool is sized >= 24 for 18+ concurrent worker threads
+        adapter = tl.session.get_adapter("https://api.telegram.org")
+        self.assertGreaterEqual(getattr(adapter, "_pool_maxsize", 0), 24)
+
+        # 3. Verify WAL retry replay escalates exhausted retries (retry_count=2 -> 3) to FAILED_PERMANENT
+        fake_wal_row = {
+            "id": 999888,
+            "chat_id": 8564340073,
+            "message_id": 1234,
+            "raw_text": "check status",
+            "retry_count": 2,
+        }
+        mock_emp = MagicMock()
+        mock_emp.fetch_retryable_wal_entries.return_value = [fake_wal_row]
+        resp_400 = MagicMock(status_code=400, text='{"ok":false,"description":"Bad Request"}')
+        resp_400.json.return_value = {"ok": False, "description": "Bad Request"}
+        with patch.object(tl, "get_ai_employee", return_value=mock_emp), \
+             patch.object(tl, "process_message", return_value=None), \
+             patch.object(tl.session, "post", return_value=resp_400):
+            tl.replay_failed_wal_entries(max_retries=3)
+        mock_emp.increment_wal_retry.assert_called_once()
+        self.assertEqual(mock_emp.increment_wal_retry.call_args.args[1], "FAILED_PERMANENT")
+
+        # 4. Verify direct SUB-#0052 routing inside backoffice engine without needing the word 'email'
+        with patch.object(emp, "tool_inspect_subcontractor_partner", return_value=("Partner OK", None)) as mock_sub:
+            handled, reply, _ = emp.handle_executive_directive(
+                "Review NeatCare SUB-0052 docs and COI status",
+                8564340073,
+            )
+        self.assertTrue(handled)
+        self.assertEqual(reply, "Partner OK")
+        mock_sub.assert_called_once()
+
+        # 5. Verify live POST /api/v1/telegram/webhook fails closed (HTTP 403) without valid secret header
+        resp_wh = self.client.post(
+            f"{self.base_url}/api/v1/telegram/webhook",
+            json={"message": {"text": "probe"}},
+            timeout=5,
+        )
+        self.assertEqual(
+            resp_wh.status_code,
+            403,
+            f"Webhook must fail closed with HTTP 403 when secret header is missing/invalid; got {resp_wh.status_code}",
+        )
+
+        log_tessa("PASS: Telegram Enterprise Resilience & Webhook Security Gate verified (5/5 assertions, $0.00).")
+
 
 def run_tessa_audit() -> bool:
     """Executes the complete test suite and outputs the formal certification."""

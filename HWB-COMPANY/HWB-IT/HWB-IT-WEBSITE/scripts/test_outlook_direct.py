@@ -24,7 +24,7 @@ def test_outlook_connectivity():
     headers = {"Authorization": f"Bearer {token}"}
     
     # Test reading mail for a specific user
-    user_email = "humbertoed@hwbcleaning.com"
+    user_email = "hdominguez@hwbcleaning.com"
     print(f"Testing mail access for {user_email}...")
     res = requests.get(f"https://graph.microsoft.com/v1.0/users/{user_email}/messages?$top=1", headers=headers)
     

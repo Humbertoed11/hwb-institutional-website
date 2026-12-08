@@ -712,9 +712,10 @@ def inject_version_telemetry():
 
 @app.context_processor
 def inject_security_utilities():
-    """Injects enterprise bot defense and form security token generator across all templates."""
+    """Injects enterprise bot defense, form security token generator, and Turnstile site key across templates."""
     return {
-        'get_form_security_token': generate_form_security_token
+        'get_form_security_token': generate_form_security_token,
+        'turnstile_site_key': (os.getenv('TURNSTILE_SITE_KEY') or '').strip(),
     }
 
 @app.context_processor

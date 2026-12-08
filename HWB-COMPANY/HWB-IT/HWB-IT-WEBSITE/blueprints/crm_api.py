@@ -5071,6 +5071,11 @@ def api_workforce_apply():
                 'target_email': str(data.get('email') or '')[:120],
             },
         )
+        if 'Turnstile' in str(bot_reason):
+            return jsonify({
+                'status': 'error',
+                'message': 'Please complete the quick security check and submit again, or call (214) 586-0257.',
+            }), 400
         return jsonify({
             'status': 'success',
             'reference_code': 'APP-#0000',
@@ -5474,6 +5479,11 @@ def api_workforce_subcontractor():
                 'target_email': str(data.get('email') or '')[:120],
             },
         )
+        if 'Turnstile' in str(bot_reason):
+            return jsonify({
+                'status': 'error',
+                'message': 'Please complete the quick security check and submit again, or call (214) 586-0257.',
+            }), 400
         return jsonify({
             'status': 'success',
             'reference_code': 'SUB-#0000',

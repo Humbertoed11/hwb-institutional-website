@@ -97,7 +97,7 @@ def generate_report():
     DATE_STR = datetime.now().strftime("%m-%d-%Y")
     REPORT_ID = f"HWB-ACC-{DATE_STR}-LIVE-AUDIT"
     RECIPIENT_NAME = "CEO Humberto Dominguez"
-    RECIPIENT_EMAIL = "humbertoed@hwbcleaning.com"
+    RECIPIENT_EMAIL = "hdominguez@hwbcleaning.com"
     SUBJECT = f"SIGMAFIDELITY™ Financial Brief: Live Azure Cost Audit ({REPORT_ID})"
 
     BODY_CONTENT = f"""

@@ -18,7 +18,7 @@ engine = marketing_module.MicrosoftMarketingEngine()
 # Report Data & HTML Letterhead
 DATE_STR = datetime.now().strftime("%B %d, %Y")
 RECIPIENT_NAME = "CEO Humberto Dominguez"
-RECIPIENT_EMAIL = "humbertoed@hwbcleaning.com"
+RECIPIENT_EMAIL = "hdominguez@hwbcleaning.com"
 SUBJECT = "SIGMAFIDELITY™ Financial Brief: 12-Month Azure Cost Forecast (HWB-ACC-AZR-2026-01)"
 
 BODY_CONTENT = f"""

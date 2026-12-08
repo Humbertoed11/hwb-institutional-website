@@ -16,7 +16,7 @@ spec.loader.exec_module(marketing_module)
 engine = marketing_module.MicrosoftMarketingEngine()
 
 # Email Content for CEO Personal Template
-RECIPIENT_EMAIL = "humbertoed@hwbcleaning.com"
+RECIPIENT_EMAIL = "hdominguez@hwbcleaning.com"
 SUBJECT = "SIGMAFIDELITY™ Official Letterhead Template"
 
 BODY_CONTENT = """

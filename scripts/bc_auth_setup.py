@@ -60,13 +60,16 @@ def main():
 
         while time.time() - start_time < max_wait_seconds:
             try:
-                # Check non-blocking stdin
-                r, _, _ = select.select([sys.stdin], [], [], 1.0)
-                if r:
-                    sys.stdin.readline()
-                    print("\n[USER CONFIRMATION] Enter key received!")
-                    logged_in = True
-                    break
+                # Check non-blocking stdin only when attached to an interactive TTY
+                if sys.stdin.isatty():
+                    r, _, _ = select.select([sys.stdin], [], [], 1.0)
+                    if r:
+                        if sys.stdin.readline():
+                            print("\n[USER CONFIRMATION] Enter key received!")
+                            logged_in = True
+                            break
+                else:
+                    time.sleep(1.0)
 
                 curr_url = page.url
                 # Check if user reached authenticated BuildingConnected portal

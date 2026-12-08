@@ -16,7 +16,7 @@ spec.loader.exec_module(marketing_module)
 engine = marketing_module.MicrosoftMarketingEngine()
 
 # Email Content for CEO Approval
-RECIPIENT_EMAIL = "humbertoed@hwbcleaning.com"
+RECIPIENT_EMAIL = "hdominguez@hwbcleaning.com"
 SUBJECT = "APPROVAL REQUIRED: Official Rebranding & SEO Logo Update (HWB-COM-002)"
 
 HTML_CONTENT = """

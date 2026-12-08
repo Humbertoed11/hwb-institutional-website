@@ -11,7 +11,7 @@ def list_all_upcoming():
     cid = os.getenv("GRAPH_API_PROD_APPLICATION_ID")
     secret = os.getenv("GRAPH_API_PROD_SECRET_VALUE")
     tid = os.getenv("GRAPH_API_PROD_TENANT_ID")
-    sender = "humbertoed@hwbcleaning.com"
+    sender = "hdominguez@hwbcleaning.com"
     
     authority = f"https://login.microsoftonline.com/{tid}"
     app = msal.ConfidentialClientApplication(cid, authority=authority, client_credential=secret)

@@ -14,7 +14,7 @@ def try_send(cid, secret, tid, label):
     if "access_token" in result:
         print(f"SUCCESS: Token acquired for {label}!")
         token = result["access_token"]
-        endpoint = "https://graph.microsoft.com/v1.0/users/humbertoed@hwbcleaning.com/sendMail"
+        endpoint = "https://graph.microsoft.com/v1.0/users/hdominguez@hwbcleaning.com/sendMail"
         headers = {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json"

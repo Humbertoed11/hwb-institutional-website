@@ -5,8 +5,12 @@ Standard: HWB-QMS-7.6 Enterprise Architecture Standards (SOC 2 / ISO 27001)
 Custodians: George (Systems Architect) & Humberto Dominguez (CEO)
 """
 
+import os
 import time
 import re
+import json
+import urllib.request
+import urllib.parse
 from typing import Tuple, Dict, Any, Optional
 from flask import current_app, Request
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -15,6 +19,7 @@ from urllib.parse import urlparse
 # Honeypot field names to inspect across all public forms and login gates
 HONEYPOT_FIELDS = (
     'hp_organization_url',
+    'hp_ref_code',
     'hp_tax_id',
     'hp_website',
     'business_website_url',
@@ -113,16 +118,84 @@ def validate_form_speed(token: Optional[str], min_seconds: float = MIN_INTERACTI
         return False, f"Token validation error: {str(e)}"
 
 
+def _is_company_autofill_match(hp_val: str, form_data: Dict[str, Any]) -> bool:
+    """
+    Detects legitimate browser/iOS Autofill pasting the user's own company name
+    into 'hp_organization_url' (BUG-198). Never excuses URLs or marketing spam.
+    """
+    val_clean = hp_val.strip().lower()
+    if not val_clean or len(val_clean) < 4:
+        return False
+    spam_markers = (
+        'http://', 'https://', 'www.', '.com', '.net', '.org', '.cc',
+        '.ru', '.xyz', '.shop', 'seo', 'marketing', 'top of the line',
+    )
+    if any(m in val_clean for m in spam_markers):
+        return False
+    for comp_key in ('company_name', 'company', 'business_name', 'organization_name'):
+        comp_raw = form_data.get(comp_key)
+        if not comp_raw:
+            continue
+        comp_clean = str(comp_raw).strip().lower()
+        if len(comp_clean) >= 4 and (
+            val_clean == comp_clean
+            or comp_clean.startswith(val_clean)
+            or (len(comp_clean) >= 6 and val_clean.startswith(comp_clean))
+        ):
+            return True
+    return False
+
+
 def check_honeypots(form_data: Dict[str, Any]) -> Tuple[bool, str]:
     """
     Checks if any hidden honeypot fields were filled by automated crawlers.
+    Ignores verified browser-autofill company-name collisions on hp_organization_url (BUG-198).
     Returns: (is_clean: bool, reason: str)
     """
     for field in HONEYPOT_FIELDS:
         val = form_data.get(field)
         if val is not None and str(val).strip():
-            return False, f"Honeypot field '{field}' was filled with '{str(val)[:20]}'"
+            val_str = str(val).strip()
+            if field == 'hp_organization_url' and _is_company_autofill_match(val_str, form_data):
+                continue
+            return False, f"Honeypot field '{field}' was filled with '{val_str[:20]}'"
     return True, "Honeypot check passed"
+
+
+def verify_turnstile_token(token: Optional[str], remote_ip: str = "") -> Tuple[bool, str]:
+    """
+    Verifies Cloudflare Turnstile invisible/managed token when TURNSTILE_SECRET_KEY
+    is configured in environment. Fails open on upstream network timeout so real
+    customers are never silently dropped.
+    """
+    secret = (
+        current_app.config.get('TURNSTILE_SECRET_KEY')
+        or os.getenv('TURNSTILE_SECRET_KEY')
+        or ''
+    ).strip()
+    if not secret:
+        return True, "Turnstile inactive (no secret configured)"
+    tok = (token or '').strip()
+    if not tok:
+        return False, "Missing Cloudflare Turnstile verification token"
+    payload = {'secret': secret, 'response': tok}
+    if remote_ip:
+        payload['remoteip'] = remote_ip
+    try:
+        data = urllib.parse.urlencode(payload).encode('utf-8')
+        req_cf = urllib.request.Request(
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+            data=data,
+            headers={'Content-Type': 'application/x-www-form-urlencoded'},
+        )
+        with urllib.request.urlopen(req_cf, timeout=4) as resp:
+            res = json.loads(resp.read().decode('utf-8'))
+        if res.get('success') is True:
+            return True, "Turnstile verified"
+        codes = ', '.join(res.get('error-codes') or ['verification-failed'])
+        return False, f"Cloudflare Turnstile rejected ({codes})"
+    except Exception:
+        return True, "Turnstile upstream timeout (fail-open)"
 
 
 def check_content_signatures(form_data: Dict[str, Any]) -> Tuple[bool, str]:
@@ -319,5 +392,17 @@ def evaluate_bot_defense(req: Request) -> Tuple[bool, str]:
         valid_origin, origin_reason = check_origin(req)
         if not valid_origin:
             return True, origin_reason
+
+        # Layer 5: Cloudflare Turnstile Cryptographic Browser Verification (when keys configured)
+        enforce_turnstile = (
+            not current_app.config.get('TESTING')
+            or req.headers.get('X-Enforce-Turnstile') == '1'
+        )
+        if enforce_turnstile:
+            ts_token = form_data.get('cf-turnstile-response')
+            client_ip = (req.headers.get('CF-Connecting-IP') or req.remote_addr or '').strip()
+            valid_ts, ts_reason = verify_turnstile_token(ts_token, client_ip)
+            if not valid_ts:
+                return True, ts_reason
 
     return False, "Human interaction verified"

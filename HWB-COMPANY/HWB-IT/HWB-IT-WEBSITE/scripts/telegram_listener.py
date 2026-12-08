@@ -19,6 +19,8 @@ import sys
 import time
 import json
 import base64
+import socket
+import hashlib
 import tempfile
 import threading
 import subprocess
@@ -27,6 +29,10 @@ from datetime import datetime, timezone, timedelta
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+import urllib3.util.connection as _urllib3_cn
+
+# Force IPv4 inside Linux/Docker containers to eliminate IPv6 ConnectTimeoutError on api.telegram.org
+_urllib3_cn.allowed_gai_family = lambda: socket.AF_INET
 import psycopg2
 from psycopg2.extras import Json, RealDictCursor
 from dotenv import load_dotenv
@@ -81,10 +87,12 @@ def get_allowed_chat_ids() -> list:
 
 ALLOWED_CHAT_ID = get_ceo_chat_id()
 
-# Resilient HTTP session
+# Resilient HTTP session (sized for 16 worker threads + poller + monitor)
 session = requests.Session()
 retries = Retry(total=3, backoff_factor=1, status_forcelist=[500, 502, 503, 504])
-session.mount("https://", HTTPAdapter(max_retries=retries))
+_http_adapter = HTTPAdapter(pool_connections=24, pool_maxsize=24, max_retries=retries)
+session.mount("https://", _http_adapter)
+session.mount("http://", _http_adapter)
 
 def get_db_connection():
     """Returns an active connection to PostgreSQL with container fallback."""
@@ -561,13 +569,185 @@ def handle_cmd_users(chat_id):
     except Exception as e:
         send_telegram_message(chat_id, f"⚠️ Error fetching team: {e}")
 
-def send_telegram_message(chat_id, text, reply_markup=None, parse_mode="Markdown"):
-    """Dispatches a formatted message with optional inline keyboard buttons. Auto-chunks if >4000 chars."""
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+# --- VERIFIED TELEGRAM DELIVERY GATEWAY & 64-BYTE BUTTON GUARD (BUG-200) ---
+_CALLBACK_REF_LOCK = threading.Lock()
+_CALLBACK_REF_MAP: dict = {}
+_CALLBACK_REF_MAX = 500
+_DELIVERY_TRACKER = threading.local()
 
-    if len(text) > 4000:
+
+def _reset_delivery_tracker() -> None:
+    """Resets per-thread verified Telegram delivery receipt counters."""
+    _DELIVERY_TRACKER.sent_message_ids = []
+    _DELIVERY_TRACKER.failed_attempts = []
+    _DELIVERY_TRACKER.callback_answered = False
+
+
+def get_delivery_receipt_state() -> dict:
+    """Returns verified outbound Telegram message IDs and failures for the active thread."""
+    return {
+        "sent_message_ids": list(getattr(_DELIVERY_TRACKER, "sent_message_ids", [])),
+        "failed_attempts": list(getattr(_DELIVERY_TRACKER, "failed_attempts", [])),
+        "callback_answered": bool(getattr(_DELIVERY_TRACKER, "callback_answered", False)),
+    }
+
+
+def register_callback_ref(prefix: str, raw_value: str) -> str:
+    """
+    Guarantees inline button callback_data stays <= 64 UTF-8 bytes (Telegram Bot API limit).
+    Long values (such as 152-char Microsoft Graph email IDs) are mapped to a 12-char SHA-256 key
+    and persisted in PostgreSQL SystemSettings so button taps survive container restarts.
+    """
+    raw_str = str(raw_value or "")
+    candidate = f"{prefix}{raw_str}"
+    if len(candidate.encode("utf-8")) <= 64:
+        return candidate
+    digest = hashlib.sha256(raw_str.encode("utf-8")).hexdigest()[:12]
+    short_key = f"{prefix}{digest}"
+    with _CALLBACK_REF_LOCK:
+        if len(_CALLBACK_REF_MAP) >= _CALLBACK_REF_MAX:
+            oldest_key = next(iter(_CALLBACK_REF_MAP))
+            _CALLBACK_REF_MAP.pop(oldest_key, None)
+        _CALLBACK_REF_MAP[short_key] = raw_str
+    try:
+        get_ai_employee().save_callback_ref(short_key, raw_str)
+    except Exception as exc:
+        print(f"[CALLBACK STORE] Write-through warning: {exc}", flush=True)
+    return short_key
+
+
+def resolve_callback_ref(callback_data: str, prefix: str) -> str:
+    """Resolves a short callback_data token back to its full original identifier (RAM -> PostgreSQL)."""
+    with _CALLBACK_REF_LOCK:
+        if callback_data in _CALLBACK_REF_MAP:
+            return _CALLBACK_REF_MAP[callback_data]
+    try:
+        persisted = get_ai_employee().load_callback_ref(callback_data)
+        if persisted:
+            with _CALLBACK_REF_LOCK:
+                _CALLBACK_REF_MAP[callback_data] = persisted
+            return persisted
+    except Exception as exc:
+        print(f"[CALLBACK STORE] Read-back warning: {exc}", flush=True)
+    return callback_data[len(prefix):] if callback_data.startswith(prefix) else callback_data
+
+
+def sanitize_reply_markup(reply_markup: dict | None) -> dict | None:
+    """
+    Enforces Telegram's hard 64-byte UTF-8 limit on every inline_keyboard callback_data
+    before dispatch so BUTTON_DATA_INVALID can never silently block message delivery.
+    """
+    if not isinstance(reply_markup, dict):
+        return reply_markup
+    keyboard = reply_markup.get("inline_keyboard")
+    if not isinstance(keyboard, list):
+        return reply_markup
+
+    clean_rows = []
+    for row in keyboard:
+        if not isinstance(row, list):
+            continue
+        clean_row = []
+        for btn in row:
+            if not isinstance(btn, dict):
+                continue
+            btn_copy = dict(btn)
+            cb = btn_copy.get("callback_data")
+            if isinstance(cb, str) and len(cb.encode("utf-8")) > 64:
+                repaired = None
+                for pref in ("ingest_msg_", "search_email_", "web_"):
+                    if cb.startswith(pref):
+                        repaired = register_callback_ref(pref, cb[len(pref):])
+                        break
+                if repaired and len(repaired.encode("utf-8")) <= 64:
+                    btn_copy["callback_data"] = repaired
+                else:
+                    print(
+                        f"[TELEGRAM BUTTON GUARD] Dropped oversized callback_data ({len(cb.encode('utf-8'))}B): {cb[:40]}...",
+                        flush=True,
+                    )
+                    continue
+            clean_row.append(btn_copy)
+        if clean_row:
+            clean_rows.append(clean_row)
+    if not clean_rows:
+        return None
+    sanitized = dict(reply_markup)
+    sanitized["inline_keyboard"] = clean_rows
+    return sanitized
+
+
+def _post_telegram_send_payload(url: str, base_payload: dict) -> tuple:
+    """
+    Executes 3-step self-healing Telegram delivery cascade:
+    1. Requested parse_mode + sanitized reply_markup
+    2. Plain text (no parse_mode) + sanitized reply_markup
+    3. Plain text only (strips reply_markup if Telegram still rejects buttons)
+    Returns (ok: bool, message_id: int | None, error_desc: str | None).
+    """
+    attempts = [dict(base_payload)]
+    if "parse_mode" in base_payload:
+        no_md = dict(base_payload)
+        no_md.pop("parse_mode", None)
+        attempts.append(no_md)
+    if "reply_markup" in base_payload:
+        plain_only = dict(base_payload)
+        plain_only.pop("parse_mode", None)
+        plain_only.pop("reply_markup", None)
+        attempts.append(plain_only)
+
+    last_err = None
+    for idx, payload in enumerate(attempts, 1):
+        try:
+            res = session.post(url, json=payload, timeout=15)
+            body = {}
+            try:
+                body = res.json()
+            except Exception:
+                body = {}
+            if res.status_code == 200 and body.get("ok"):
+                msg_id = (body.get("result") or {}).get("message_id")
+                if not hasattr(_DELIVERY_TRACKER, "sent_message_ids"):
+                    _DELIVERY_TRACKER.sent_message_ids = []
+                if msg_id is not None:
+                    _DELIVERY_TRACKER.sent_message_ids.append(int(msg_id))
+                if idx > 1:
+                    print(
+                        f"[TELEGRAM DELIVERY RECOVERED] Succeeded on fallback step {idx} (message_id={msg_id})",
+                        flush=True,
+                    )
+                return True, msg_id, None
+            desc = body.get("description") or res.text[:200]
+            last_err = f"HTTP {res.status_code}: {desc}"
+            print(
+                f"[TELEGRAM SEND WARNING] Attempt {idx}/{len(attempts)} failed ({last_err})",
+                flush=True,
+            )
+        except Exception as exc:
+            last_err = str(exc)
+            print(
+                f"[TELEGRAM SEND EXCEPTION] Attempt {idx}/{len(attempts)} error: {exc}",
+                flush=True,
+            )
+
+    if not hasattr(_DELIVERY_TRACKER, "failed_attempts"):
+        _DELIVERY_TRACKER.failed_attempts = []
+    _DELIVERY_TRACKER.failed_attempts.append(last_err or "Unknown Telegram send failure")
+    print(f"[TELEGRAM SEND FAILED] All delivery attempts failed: {last_err}", flush=True)
+    return False, None, last_err
+
+
+def send_telegram_message(chat_id, text, reply_markup=None, parse_mode="Markdown") -> bool:
+    """Dispatches a verified message with 64-byte button guard and 3-step fallback. Auto-chunks if >4000 chars."""
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    clean_text = str(text or "").strip()
+    if not clean_text:
+        clean_text = "Directive completed with no additional details."
+    safe_markup = sanitize_reply_markup(reply_markup)
+
+    if len(clean_text) > 4000:
         chunks = []
-        current = text
+        current = clean_text
         while len(current) > 4000:
             split_idx = current.rfind("\n\n", 0, 4000)
             if split_idx == -1:
@@ -579,8 +759,9 @@ def send_telegram_message(chat_id, text, reply_markup=None, parse_mode="Markdown
         if current:
             chunks.append(current)
 
+        all_ok = True
         for i, chunk in enumerate(chunks):
-            chunk_markup = reply_markup if i == len(chunks) - 1 else None
+            chunk_markup = safe_markup if i == len(chunks) - 1 else None
             payload = {
                 "chat_id": chat_id,
                 "text": chunk,
@@ -591,36 +772,28 @@ def send_telegram_message(chat_id, text, reply_markup=None, parse_mode="Markdown
                 payload["parse_mode"] = parse_mode
             if chunk_markup:
                 payload["reply_markup"] = chunk_markup
-            try:
-                res = session.post(url, json=payload, timeout=15)
-                if res.status_code != 200 and parse_mode:
-                    payload.pop("parse_mode", None)
-                    session.post(url, json=payload, timeout=15)
-            except Exception as e:
-                print(f"[TELEGRAM] Error sending chunk: {e}", flush=True)
-        return
+            ok, _, _ = _post_telegram_send_payload(url, payload)
+            if not ok:
+                all_ok = False
+        return all_ok
 
     payload = {
         "chat_id": chat_id,
-        "text": text,
+        "text": clean_text,
         "disable_web_page_preview": True,
         "link_preview_options": {"is_disabled": True},
     }
     if parse_mode:
         payload["parse_mode"] = parse_mode
-    if reply_markup:
-        payload["reply_markup"] = reply_markup
-    try:
-        res = session.post(url, json=payload, timeout=15)
-        if res.status_code != 200 and parse_mode:
-            payload.pop("parse_mode", None)
-            session.post(url, json=payload, timeout=15)
-    except Exception as e:
-        print(f"[TELEGRAM] Error sending message: {e}", flush=True)
+    if safe_markup:
+        payload["reply_markup"] = safe_markup
+    ok, _, _ = _post_telegram_send_payload(url, payload)
+    return ok
 
 def edit_telegram_message(chat_id, message_id, text, reply_markup=None, parse_mode="Markdown"):
     """Updates an existing message in-place for seamless slider/recalculation UX."""
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/editMessageText"
+    safe_markup = sanitize_reply_markup(reply_markup)
     payload = {
         "chat_id": chat_id,
         "message_id": message_id,
@@ -630,13 +803,15 @@ def edit_telegram_message(chat_id, message_id, text, reply_markup=None, parse_mo
     }
     if parse_mode:
         payload["parse_mode"] = parse_mode
-    if reply_markup:
-        payload["reply_markup"] = reply_markup
+    if safe_markup:
+        payload["reply_markup"] = safe_markup
     try:
         res = session.post(url, json=payload, timeout=12)
         if res.status_code != 200 and parse_mode:
             payload.pop("parse_mode", None)
-            session.post(url, json=payload, timeout=12)
+            res = session.post(url, json=payload, timeout=12)
+        if res.status_code != 200:
+            print(f"[TELEGRAM] Edit warning HTTP {res.status_code}: {res.text[:180]}", flush=True)
     except Exception as e:
         print(f"[TELEGRAM] Error editing message: {e}", flush=True)
 
@@ -677,7 +852,9 @@ def answer_callback_query(callback_id, text=None):
     if text:
         payload["text"] = text
     try:
-        session.post(url, json=payload, timeout=8)
+        res = session.post(url, json=payload, timeout=8)
+        if res.status_code == 200:
+            _DELIVERY_TRACKER.callback_answered = True
     except Exception as e:
         print(f"[TELEGRAM] Error answering callback: {e}", flush=True)
 
@@ -1749,9 +1926,9 @@ HWB_MODEL_TIERS = {
         "fallback": "gemini-2.5-flash",
     },
     "TIER_3_PRO": {
-        "model": "gemini-2.5-pro",
-        "input_cost_per_1m": 1.25,
-        "output_cost_per_1m": 10.00,
+        "model": os.getenv("GEMINI_PRO_MODEL", "gemini-2.5-flash"),
+        "input_cost_per_1m": 0.30,
+        "output_cost_per_1m": 2.50,
         "context_cap": 128000,
         "fallback": "gemini-2.5-flash",
     },
@@ -2277,7 +2454,11 @@ def handle_text_conversation(text, chat_id):
                 conn.close()
             except Exception:
                 pass
-            send_telegram_message(chat_id, safe_emp_reply, reply_markup=emp_markup or get_main_menu_keyboard(chat_id))
+            sent_ok = send_telegram_message(chat_id, safe_emp_reply, reply_markup=emp_markup or get_main_menu_keyboard(chat_id))
+            if sent_ok:
+                receipt = get_delivery_receipt_state()
+                last_mid = receipt["sent_message_ids"][-1] if receipt["sent_message_ids"] else None
+                emp.save_last_outbound_reply(chat_id, safe_emp_reply, telegram_message_id=last_mid)
             return
 
         # FinOps Circuit Breaker Check before calling paid LLM
@@ -2386,7 +2567,7 @@ def handle_text_conversation(text, chat_id):
                 if eb:
                     action_buttons.append([{"text": f"📐 Inspect Bid #{eb[0]} ({p_title[:20]}...)", "callback_data": f"takeoff_{eb[0]}"}])
                 else:
-                    action_buttons.append([{"text": f"📥 Ingest {p_title[:25]}...", "callback_data": f"ingest_msg_{r['id']}"}])
+                    action_buttons.append([{"text": f"📥 Ingest {p_title[:25]}...", "callback_data": register_callback_ref("ingest_msg_", r['id'])}])
             conn.close()
 
             action_buttons.append([{"text": "📊 Active GC Bids", "callback_data": "cmd_bids"}, {"text": "📬 Outbox", "callback_data": "cmd_pending"}])
@@ -4019,7 +4200,7 @@ def handle_cmd_search(chat_id, query):
             for em in found_emails:
                 p_title = em["parsed_details"]["project_name"] or em["subject"]
                 lines.append(f"  • *{p_title}* (`{em['sender_email']}` - {em['received_date']})")
-                buttons.append([{"text": f"📥 Ingest {p_title[:22]}...", "callback_data": f"ingest_msg_{em['id']}"}])
+                buttons.append([{"text": f"📥 Ingest {p_title[:22]}...", "callback_data": register_callback_ref("ingest_msg_", em['id'])}])
 
         if not bids and not leads and not docs and not found_emails:
             send_telegram_chat_action(chat_id, "typing")
@@ -4406,7 +4587,7 @@ def process_callback_query(callback_query):
             except Exception as e:
                 answer_callback_query(query_id, f"Error: {e}")
     elif data.startswith("ingest_msg_"):
-        msg_id = data.replace("ingest_msg_", "")
+        msg_id = resolve_callback_ref(data, "ingest_msg_")
         answer_callback_query(query_id, "Ingesting solicitation into GC Pipeline...")
         ok, res_msg, bid_id = ingest_bid_from_email_id(msg_id)
         if ok and bid_id:
@@ -4852,15 +5033,51 @@ def autonomous_deal_capture_loop():
 def safe_process_update(update: dict, wal_id: int = None):
     """
     Enterprise worker task: processes a single update in an isolated thread
-    and updates the Write-Ahead Inbound Ledger ("TelegramInboundLedger") state.
+    and updates the Write-Ahead Inbound Ledger ("TelegramInboundLedger") ONLY
+    after verified outbound Telegram delivery proof (HTTP 200 + message_id).
     """
     emp = None
+    _reset_delivery_tracker()
     try:
         emp = get_ai_employee()
-        if "callback_query" in update:
+        is_callback = "callback_query" in update
+        is_message = "message" in update
+        if is_callback:
             process_callback_query(update["callback_query"])
-        elif "message" in update:
+        elif is_message:
             process_message(update["message"])
+
+        receipt = get_delivery_receipt_state()
+        delivered_ok = (
+            len(receipt["sent_message_ids"]) > 0
+            or (is_callback and receipt["callback_answered"])
+        )
+
+        if not delivered_ok and is_message:
+            chat_id = (update.get("message") or {}).get("chat", {}).get("id")
+            err_detail = (
+                receipt["failed_attempts"][-1]
+                if receipt["failed_attempts"]
+                else "No verified outbound Telegram message_id was recorded."
+            )
+            if chat_id:
+                send_telegram_message(
+                    chat_id,
+                    f"⚠️ Backoffice delivery notice: Your request was received, "
+                    f"but the formatted reply could not be delivered ({err_detail[:180]}).",
+                    reply_markup=None,
+                    parse_mode=None,
+                )
+            if emp and wal_id:
+                emp.mark_wal_completed(
+                    wal_id,
+                    execution_status="DELIVERY_FAILED",
+                    resolved_department="OPERATIONS",
+                    fallback_used=emp.is_gemini_billing_depleted(),
+                    error_trace=err_detail,
+                )
+            return
+
         if emp and wal_id:
             emp.mark_wal_completed(
                 wal_id,
@@ -4879,9 +5096,62 @@ def safe_process_update(update: dict, wal_id: int = None):
                 error_trace=str(exc),
             )
 
+def replay_failed_wal_entries(max_retries: int = 3) -> int:
+    """
+    Automatically replays recent FAILED_RETRY_QUEUED / DELIVERY_FAILED text messages
+    up to max_retries times. Escalates permanently exhausted rows to FAILED_PERMANENT.
+    """
+    replayed = 0
+    emp = get_ai_employee()
+    rows = emp.fetch_retryable_wal_entries(max_retries=max_retries, limit=3)
+    for row in rows:
+        wal_id = int(row["id"])
+        chat_id = int(row["chat_id"])
+        raw_text = str(row.get("raw_text") or "").strip()
+        if not raw_text:
+            continue
+        _reset_delivery_tracker()
+        try:
+            synthetic_msg = {
+                "message_id": row.get("message_id") or 0,
+                "chat": {"id": chat_id, "type": "private"},
+                "from": {"id": chat_id, "is_bot": False, "first_name": "CEO"},
+                "text": raw_text,
+            }
+            process_message(synthetic_msg)
+            receipt = get_delivery_receipt_state()
+            if len(receipt["sent_message_ids"]) > 0:
+                emp.increment_wal_retry(wal_id, "DELIVERED_VERIFIED", None)
+                print(f"[WAL REPLAY] Recovered WAL #{wal_id} (message_ids={receipt['sent_message_ids']})", flush=True)
+                replayed += 1
+            else:
+                err_msg = (
+                    receipt["failed_attempts"][-1]
+                    if receipt["failed_attempts"]
+                    else "Zero outbound Telegram message_ids during replay."
+                )
+                next_count = int(row.get("retry_count") or 0) + 1
+                final_status = "FAILED_PERMANENT" if next_count >= max_retries else "DELIVERY_FAILED"
+                emp.increment_wal_retry(wal_id, final_status, err_msg)
+                if final_status == "FAILED_PERMANENT":
+                    send_telegram_message(
+                        chat_id,
+                        f"⚠️ Backoffice retry limit reached for WAL #{wal_id}: \"{raw_text[:80]}\". "
+                        f"Last error: {err_msg[:160]}",
+                        reply_markup=None,
+                        parse_mode=None,
+                    )
+        except Exception as replay_err:
+            next_count = int(row.get("retry_count") or 0) + 1
+            final_status = "FAILED_PERMANENT" if next_count >= max_retries else "FAILED_RETRY_QUEUED"
+            emp.increment_wal_retry(wal_id, final_status, str(replay_err))
+            print(f"[WAL REPLAY] WAL #{wal_id} retry error ({final_status}): {replay_err}", flush=True)
+    return replayed
+
+
 def ai_employee_heartbeat_loop():
-    """60-second 24/7 liveness pulse into PostgreSQL AIEmployeeHeartbeat ($0.00 token cost)."""
-    print("[AI EMPLOYEE] 24/7 Heartbeat Pulse Thread Initialized (60s interval).", flush=True)
+    """60-second 24/7 liveness pulse + automatic WAL retry replay ($0.00 token cost)."""
+    print("[AI EMPLOYEE] 24/7 Heartbeat Pulse & WAL Replay Thread Initialized (60s interval).", flush=True)
     emp = get_ai_employee()
     from core.ai_employee import get_lauri_seo_employee
     lauri = get_lauri_seo_employee()
@@ -4896,6 +5166,7 @@ def ai_employee_heartbeat_loop():
                 },
             )
             lauri.record_heartbeat_pulse({"daemon": "telegram_listener", "mode": "24x7_SEO_GA4_KEYWORD_MONITOR"})
+            replay_failed_wal_entries(max_retries=3)
         except Exception as hb_err:
             print(f"[AI EMPLOYEE] Heartbeat warning: {hb_err}", flush=True)
         time.sleep(60)

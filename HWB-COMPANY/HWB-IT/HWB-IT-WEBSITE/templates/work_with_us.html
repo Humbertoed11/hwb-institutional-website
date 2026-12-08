@@ -362,7 +362,7 @@
                     <input type="hidden" name="form_security_token" value="{{ get_form_security_token() }}">
                     <div style="opacity: 0; position: absolute; top: 0; left: -5000px; height: 0; width: 0; z-index: -1; overflow: hidden;" aria-hidden="true">
                         <label for="hp_tech_org_url">Leave this field blank</label>
-                        <input type="text" name="hp_organization_url" id="hp_tech_org_url" tabindex="-1" autocomplete="off">
+                        <input type="text" name="hp_organization_url" id="hp_tech_org_url" tabindex="-1" autocomplete="new-password" aria-hidden="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
                     </div>
                     <input type="hidden" name="job_position_id" id="tech-job-position-id" value="{% if job_positions %}{{ job_positions[0].id }}{% else %}1{% endif %}">
                     
@@ -476,6 +476,9 @@
                         </label>
                     </div>
 
+                    {% if turnstile_site_key %}
+                    <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light" style="margin-bottom: 0.75rem;"></div>
+                    {% endif %}
                     <button type="submit" id="btn-submit-tech" class="isc-btn isc-btn-primary" style="width: 100%; height: 46px; border-radius: 6px; font-size: 0.95rem; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
                         <i class="fas fa-paper-plane"></i> Submit 2-Minute Application
                     </button>
@@ -590,7 +593,7 @@
                     <input type="hidden" name="form_security_token" value="{{ get_form_security_token() }}">
                     <div style="opacity: 0; position: absolute; top: 0; left: -5000px; height: 0; width: 0; z-index: -1; overflow: hidden;" aria-hidden="true">
                         <label for="hp_sub_org_url">Leave this field blank</label>
-                        <input type="text" name="hp_organization_url" id="hp_sub_org_url" tabindex="-1" autocomplete="off">
+                        <input type="text" name="hp_organization_url" id="hp_sub_org_url" tabindex="-1" autocomplete="new-password" aria-hidden="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
                     </div>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem;">
                         <div>
@@ -705,6 +708,9 @@
                         </label>
                     </div>
 
+                    {% if turnstile_site_key %}
+                    <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light" style="margin-bottom: 0.75rem;"></div>
+                    {% endif %}
                     <button type="submit" id="btn-submit-sub" class="isc-btn isc-btn-primary" style="width: 100%; height: 46px; border-radius: 6px; font-size: 0.95rem; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
                         <i class="fas fa-handshake"></i> Register Subcontractor Crew for Project Bids
                     </button>

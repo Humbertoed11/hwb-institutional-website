@@ -106,12 +106,14 @@ Drop the raw `10`-minute `.mp4` into `HWB-COMPANY/HWB-SALES-MARKETING/HWB-MEDIA-
 
 ---
 
-## 4. Day-1 Affiliate Link Slots (Ready for Instant API Injection)
+## 4. Verified Amazon Associates Links (`Store ID: hwbcleaning-20`, Live `12/07/2026`)
 
-| Slot | Product Category | Program |
+| Slot | Product Category | Verified Live Link (`tag=hwbcleaning-20`) |
 | :--- | :--- | :--- |
-| **1** | Tennant M20 / S20 Rear Squeegee Blade Kit (Linatex / Urethane) | Zoro / Amazon |
-| **2** | Commercial Low-Foam Concrete Warehouse Degreaser | Zoro / Amazon |
-| **3** | Heavy-Duty Commercial Wet Floor Caution Signs (6-Pack) | Amazon Associates |
-| **4** | Hi-Vis ANSI Class 2 Warehouse Safety Vest & Cut-Resistant Gloves | Amazon Associates |
-| **5** | Clip-On Wireless Lapel Microphone (Used for Recording) | Amazon Associates |
+| **1** | Tennant M20 / S20 Rear Squeegee Blade Kit (`1035052 / 1035067`, `B08GYL41XL`) | `https://link.amazon/B00kMIU82` |
+| **2** | Low-Foam Commercial Floor Scrubber Cleaner (`Detco Scrubbles`, `B0DG61DN5Y`) | `https://link.amazon/B0bw7BWBA` |
+| **3** | Commercial Wet Floor Caution Signs (`XPCARE Bilingual Fold-Out`, `B0C9SL945V`) | `https://link.amazon/B0e1CPSN8` |
+| **4** | ANSI Class 2 Hi-Vis Warehouse Safety Vest & Cut-Resistant Work Gloves | `https://link.amazon/B0bgjYMnH` |
+| **5** | Clip-On Wireless Lapel Microphone *(Optional)* | *(Pending if needed)* |
+
+*Required Amazon Disclosure:* `As an Amazon Associate I earn from qualifying purchases.`

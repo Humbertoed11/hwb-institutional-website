@@ -10,7 +10,7 @@ def send_milestone_report():
     engine = MicrosoftMarketingEngine()
     
     subject = "SigmaFidelity™ Institutional Milestone Report: Mobile Ops & Monetization"
-    recipients = ["humbertoed@hwbcleaning.com", "mrondinella@hwbcleaning.com"]
+    recipients = ["hdominguez@hwbcleaning.com", "mrondinella@hwbcleaning.com"]
     
     report_content = """
     <h2 style="color: #004aad;">Strategic Progress Report: March 25, 2026</h2>

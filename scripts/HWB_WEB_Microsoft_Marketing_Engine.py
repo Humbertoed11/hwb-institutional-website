@@ -12,7 +12,7 @@ load_dotenv()
 CLIENT_ID = os.getenv("GRAPH_API_PROD_APPLICATION_ID")
 CLIENT_SECRET = os.getenv("GRAPH_API_PROD_SECRET_VALUE")
 TENANT_ID = os.getenv("GRAPH_API_PROD_TENANT_ID")
-SENDER_EMAIL = "humbertoed@hwbcleaning.com"
+SENDER_EMAIL = "hdominguez@hwbcleaning.com"
 
 # Institutional Logo Path (SEO Optimized)
 LOGO_PATH = "/mnt/c/Users/humbe/OneDrive - hwbcleaning.com/gemini_projects/HWB-COMPANY/HWB-IT/HWB-IT-WEBSITE/static/hwb-cleaning-services-llc-logo-plano-tx.png"

@@ -317,6 +317,9 @@
   <meta name="description" content="Professional commercial cleaning and janitorial services in Dallas, Plano, Frisco, McKinney, and across North Texas. Request a custom quote today.">
   <meta name="keywords" content="commercial cleaning Dallas, janitorial services Plano, office cleaning Frisco, floor care McKinney, North Texas cleaning">
   {% endblock %}
+    {% if turnstile_site_key %}
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    {% endif %}
 </head>
 <body class="app-container">
   <!-- SigmaFidelity™ Global Top-Edge Progress Bar (Technique A / YouTube Standard) -->

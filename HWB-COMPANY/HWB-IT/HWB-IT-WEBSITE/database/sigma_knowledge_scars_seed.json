@@ -2909,7 +2909,7 @@
       "Implemented HWB-QMS-11.14 v1.0.0 (Release v5.4.3): (1) Single-execution POSIX flock boot lock (/tmp/hwb_boot_init.lock) + Gunicorn --preload --max-requests 10000 --keep-alive 65; (2) 60s last-used socket trust in get_db() + public route RBAC bypass; (3) Lossless WebP conversion of all 35 images (16.4 MB -> 1.98 MB, -87.9%) + lazy loading + fetchpriority=high; (4) Immutable 1-year Cache-Control on /static/* and 60s s-maxage on public HTML; (5) Rack 14 Web Performance & Core Web Vitals Verification Suite.",
       "Mandate HWB-QMS-11.14 Part I: All Gunicorn deployments must use --preload with flock-guarded single-execution boot tasks, 60s pooled connection trust, WebP image assets, and immutable /static/* edge caching.",
       "2026-10-19T12:26:42.862975",
-      "2026-12-02T11:03:10.972988",
+      "2026-12-03T19:04:12.054912",
       "Verified 2026-10-19 (v5.4.3): Public route TTFB reduced by 98.7% (from 1,840ms-18,400ms to 1.88ms-3.27ms locally and 42ms-74ms over live TLS)."
     ],
     [
@@ -2922,7 +2922,7 @@
       "Implemented HWB-QMS-11.14 v1.1.0 (Release v5.4.4): (1) 300s TTL thread-safe cache with non-blocking background daemon refresh on all 10 self_healing_engine.py Racks and credential_sentinel.py; (2) Migration 043 creating 4 covering composite indexes (idx_global_activities_parent_lookup, idx_campaign_recipients_lead_lookup, idx_leads_assigned_rep_status, idx_employee_documents_employee_id) and replacing correlated subqueries with set-based LEFT JOIN LATERAL / CTE aggregations; (3) Active-View CQRS SQL isolation in blueprints/operations.py with 30s cached sidebar counts (_get_operations_sidebar_counts); (4) Server-side Jinja active_view DOM pruning in templates/backoffice_operations.html + static JS extraction to /static/js/backoffice_operations_core.js.",
       "Mandate HWB-QMS-11.14 Part II: Multi-tab backoffice controllers must enforce Active-View CQRS SQL isolation, 300s background-refreshed telemetry caches, covering composite indexes (zero correlated subqueries in loops), and server-side Jinja DOM pruning.",
       "2026-10-19T12:26:42.862975",
-      "2026-12-02T11:03:10.972988",
+      "2026-12-03T19:04:12.054912",
       "Verified 2026-10-19 (v5.4.4): Warm backoffice view switching reduced from 2,440ms-9,050ms to 4.38ms-28.01ms (98.9%-99.8% reduction); gzipped payload reduced to 40.8 KB-72.3 KB."
     ],
     [
@@ -2935,7 +2935,7 @@
       "Closed {% if active_view in [\"monitor\", \"dispatch\"] %} inside #view-monitor before its closing </div>, wrapped #modal-dispatch-create and #modal-dispatch-detail in a balanced conditional block outside #view-monitor, and added test_11_backoffice_modal_dom_isolation_and_lead_click in scripts/test_web_performance_rack_14.py.",
       "Every {% if active_view == ... %} pruning block inside a <div id=\"view-...\"> container must close before the container closing </div>, verified by automated HTMLParser DOM nesting checks across all views.",
       "2026-10-19T13:06:17.473383",
-      "2026-12-02T11:03:10.972988",
+      "2026-12-03T19:04:12.054912",
       "Verified 2026-10-19 (v5.4.4): Zero views or modals trapped inside hidden view-* containers across all 12 backoffice views; lead row click opens #modal-lead-command immediately."
     ],
     [
@@ -2948,7 +2948,7 @@
       "Anchored #col-mgr-menu, #col-mgr-menu-acc, and #col-mgr-menu-bids to left: 0 with .sigma-col-mgr-menu responsive fixed tablet viewport bounds (@media max-width: 1024px) and dynamic viewport clamping in SigmaGridEngine.toggleMenu; enabled vertical touch scrolling on .isc-modal (overflow-y: auto; -webkit-overflow-scrolling: touch;); switched toggleRowMenu to fixed viewport-clamped coordinates; unpinned sticky-2/sticky-3 on tablets <= 1024px; and added delay: 200, delayOnTouchOnly: true to SortableJS headers plus touch-tap support on Calls & Notes badges.",
       "All dropdowns and column popovers must anchor inside viewport bounds with responsive max-width: calc(100vw - 24px) and fixed viewport clamping on tablets (<= 1024px); modals must never use overflow: hidden without an internally scrollable flex child.",
       "2026-10-19T15:52:27.829748",
-      "2026-12-02T11:03:10.972988",
+      "2026-12-03T19:04:12.054912",
       "Verified 2026-10-19 (v5.4.4): Customize Lead/Client/Bid Columns forms, row menus, and modals render 100% inside tablet and desktop viewports."
     ],
     [
@@ -3026,7 +3026,7 @@
       "1. Added SystemSettings DDL to baseline schema_engine.py, ensure_subcontractor_onboarding_schema(conn), and Migration 049. 2. Hardened _get_subcontractor_onboarding_mode(cur) with CREATE TABLE IF NOT EXISTS \"SystemSettings\" and PostgreSQL SAVEPOINT sp_sys_settings so any query exception rolls back only the savepoint without aborting the outer onboarding transaction.",
       "All helper functions executing optional configuration queries inside an active PostgreSQL transaction must use a SAVEPOINT and idempotent table verification.",
       "2026-10-19T17:28:52.263718",
-      "2026-12-02T11:03:12.368679",
+      "2026-12-03T19:04:13.785054",
       "Verified 2026-10-20 (v5.4.9 / v5.5.0): Live /work-with-us?track=subcontractor and W-2 application submissions verified HTTP 200 on Azure Production."
     ],
     [
@@ -3039,7 +3039,7 @@
       "Engineered 5-Layer Enterprise Input Masking & Tamper-Evident Transaction Receipt Architecture (v5.5.0 / Migration 050): (1) Created universal /static/js/sigma_input_masks.js auto-injected via @app.after_request with adaptive Tax Classification mask switching (EIN XX-XXXXXXX vs SSN XXX-XX-XXXX), Phone ((###)-###-####), ZIP, 9-digit Routing, and State masks; (2) Added server-side clean_ein_or_ssn, clean_ssn, and clean_routing_number in core/services/sanitizer.py; (3) Built Tamper-Evident Transaction Receipt Cards (#onboarding-receipt-card and #w2-receipt-card) displaying Reference ID, Signer, Timestamp, Document Checklist, SHA-256 Signature Certificate, Print Receipt, and Update/Reopen toggle while hiding the form upon submission and revisit.",
       "All tax, phone, postal, and banking inputs must bind to SigmaInputMaskEngine and server-side sanitizers, and all self-service onboarding portals must transition from active form state to a locked Tamper-Evident Transaction Receipt Card upon submission.",
       "2026-10-20T20:25:41.831601",
-      "2026-12-02T11:03:12.368679",
+      "2026-12-03T19:04:13.785054",
       "Verified 2026-10-20 (v5.5.0): 20/20 automated checks in test_web_performance_rack_14.py passing across local and live production."
     ],
     [
@@ -3813,12 +3813,51 @@
       294,
       "BUG-197: Live Browser QA Remediation (`[SO-COM-001-DIR-HWB-INST-01]` — Institutional Module & Public Institutional Pages `v5.7.16`) — Resolved all 10 tracks locally: (1) Added PostgreSQL `\"BidDocuments\"` (`BYTEA`) fallback to `/api/v1/bids/download-file` (`blueprints/bids.py`) + ingested `IB-#001`/`IB-#003` bytes locally; (2) Fixed `Uncaught TypeError: menuEl.querySelector is not a function` in `refreshColumnMenuBadges` (`backoffice_operations_core.js`); (3) Added dedicated `#modal-add-institutional-bid` wired to `/api/v1/institutional-bids/create`; (4) Wired `Purchasing Cooperatives` tab (`7` co-ops) & true `segment=charter_schools` Leads filter with synced badge count; (5) Made Institutional KPI cards clickable, trimmed stray solicitation dashes, removed fake `or 6` fallback on `gov_programs_count`, and prevented immediate aborted `HEAD /api/v1/health` calls on navigation; (6) Fixed Admin responsive overflow, top utility bar wrapping (`768px`/`390px`), modal dropdown auto-close, and static mobile modal footers; (7) Fixed `/get-quote` `1280px` 4-field squeeze / sidebar collision / sticky submit overlap & hid redundant mobile sticky quote bar; (8) Linked `/trust-center` in nav/footer + added `301` `/institutional` redirect + fixed Capability Statement CTA to `/capability-statement`; (9) Stacked `/compliance` grid `<900px`, deduplicated `SAFE-001`, mapped honest SDS actions, bound `oninput`, and replaced blank desktop PDF iframe; (10) Polished `/prequal`, `/academy`, `/facilities/schools-education` (`?facility=schools-education`), and eliminated empty `src=\"\"` `<img>` tags. Certified `160/160` (`10/10` Yamamoto + `85/85` SOC 2 + `65/65` Rack 14) + Playwright `1280/768/390px` visual audit. (Live Browser QA Remediation — Institutional Module Functional Bugs, Azure `404` Bid Docs, JS Console TypeError & Desktop/Mobile Fluidity (`[SO-COM-001-DIR-HWB-INST-01]`))",
       "System Integrity",
-      "RESOLVED (LOCAL — PENDING AZURE DEPLOY & DB SYNC)",
+      "RESOLVED (LIVE AZURE `v5.7.16` `aef1a69`)",
       3,
       "",
       "",
       "",
       "2026-12-02T00:00:00",
+      null,
+      null
+    ],
+    [
+      295,
+      "BUG-198: Browser Autofill False Positives on Hidden `hp_organization_url` Honeypot Dropped `3` Legitimate Texas 1099 Cleaning Subcontractors (*NeatCare Cleaning Services AMLR LLC*, *Houston Commercial Cleaning*, *Heavenly Movers & Clean up Services LLC*) Over 28 Days (`HWB_Security_Audit_Log_28d_12-04-2026.csv`) — Added `_is_company_autofill_match()` guard in `core/services/bot_defense.py` (ignoring company-name browser autofill collisions while still 100% blocking URLs, Tor spam, and marketing spam), hardened all `7` public form templates (`work_with_us.html`, `quote_form.html`, `index.html`, `landing.html`, `commercial_template.html`, `facility.html`, `bosanna_onboarding.html`) with `autocomplete=\"new-password\" aria-hidden=\"true\" data-lpignore=\"true\" data-1p-ignore=\"true\" data-form-type=\"other\"`, added env-activated Cloudflare Turnstile (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`) verification + visible retry fallback in `bot_defense.py`, `main_app.py`, `crm_api.py`, `base.html`, and `deploy_live_container.sh`.",
+      "System Integrity",
+      "RESOLVED (LOCAL — READY FOR DEPLOY)",
+      3,
+      "",
+      "",
+      "",
+      "2026-12-03T00:00:00",
+      null,
+      null
+    ],
+    [
+      296,
+      "BUG-199: Non-Empirical Company Info Printed on KHAITE Budgetary Proposal PDF (`101 E Park Blvd, Suite 600, Plano, TX 75074`, unverified phone `(214) 550-0039`, and unverified `$1M/$2M` CGL dollar figure) Instead of Reading Canonical Signed Records — Audited against `HWB_W9_Signed_Rev2024_12-01-2026.pdf`, `HWB-2026-Capability-Statement_12-01-2026.pdf`, and `HWB_Respondents_Point_of_Contact_12-03-2026.pdf`; rebuilt `HWB_Budgetary_Proposal_KHAITE_HPV_Suite104_12-04-2026.pdf` and updated `PendingOutbox #866` (`PENDING`, unsent) with 100% verified company info (`P.O. Box 38465, Dallas, TX 75238`, Office `(214) 586-0257`, Direct `(972) 800-7808`, `hdominguez@hwbcleaning.com`, `Insured (COI Upon Request)`). Locked permanent CEO Mandate (`12/04/2026`): **ALL construction bid quotes must display ONLY the P.O. Box address (`P.O. Box 38465, Dallas, TX 75238`) — never a residential/physical street address and never unverified phones or COI limits.** (Non-Empirical Company Info on Construction Proposal PDF & Permanent P.O. Box Mandate (`12/04/2026`))",
+      "System Integrity",
+      "RESOLVED",
+      3,
+      "Script copied stale Plano address (`101 E Park Blvd, Suite 600, Plano, TX 75074`) from legacy `HWB-BOSANNA-TURNKEY-MSA.md` and entered an unverified phone number (`(214) 550-0039`) and unverified CGL dollar limit (`$1M/$2M`) from memory instead of reading HWB's signed canonical company records.",
+      "",
+      "",
+      "2026-12-04T00:00:00",
+      "2026-12-04T12:06:50.463096",
+      null
+    ],
+    [
+      297,
+      "BUG-200: Telegram Email Replies Silently Dropped (`HTTP 400 BUTTON_DATA_INVALID` on `163`-Byte Raw Graph IDs) & Incomplete `BUG-163` Backoffice Split + Waves 1–3 Enterprise Resilience — Moved Outlook email audit, subcontractor triage (`tool_audit_inbox_emails`), and direct `SUB-#xxxx` partner inspection (`tool_inspect_subcontractor_partner` with honest Local Dev vs. Live Azure parity banner) into shared backoffice `core/ai_employee/engine.py` with `\"AIEmployeeWorkingMemory\"` last-reply save/resend and logged DB rollbacks; hardened `scripts/telegram_listener.py` as a verified thin messenger (IPv4 forced in Docker, `HTTPAdapter(pool_maxsize=24)`, restart-safe `<= 64`-byte callback tokens persisted in `\"SystemSettings\"`, 3-step self-healing send cascade, `safe_process_update()` real `message_id` verification stamping `DELIVERY_FAILED`, automatic 60s `FAILED_RETRY_QUEUED`/`DELIVERY_FAILED` replay up to 3x -> `FAILED_PERMANENT`, and removed dead `gemini-2.5-pro` `HTTP 404` primary); implemented fail-closed `POST /api/v1/telegram/webhook` (`HTTP 403` without `X-Telegram-Bot-Api-Secret-Token`) in `blueprints/ai_employee_api.py`; locked with `$0.00` hourly `test_12` + `test_13` (`13/13` Tessa Grade A+).",
+      "System Integrity",
+      "RESOLVED (LOCAL CERTIFIED)",
+      3,
+      "",
+      "",
+      "",
+      "2026-12-08T00:00:00",
       null,
       null
     ]

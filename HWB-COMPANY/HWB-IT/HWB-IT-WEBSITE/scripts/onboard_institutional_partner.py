@@ -320,7 +320,7 @@ Sincerely,
 Humberto Dominguez, CEO
 HWB Cleaning Services LLC
 Dallas-Fort Worth Metropolitan Area
-Phone: (214) 862-2300 | Web: mop.hwbcleaning.com
+Phone: (214) 862-2300 | Web: www.hwbcleaning.com
 """
                 cur.execute("""
                     INSERT INTO "PendingOutbox" (recipient, subject, body, created_at, status)

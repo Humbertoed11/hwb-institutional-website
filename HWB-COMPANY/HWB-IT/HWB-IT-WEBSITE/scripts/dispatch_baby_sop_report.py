@@ -95,7 +95,7 @@ LETTERHEAD_FOOTER = """
 FULL_HTML = LETTERHEAD_HEADER + REPORT_BODY + LETTERHEAD_FOOTER
 
 if __name__ == "__main__":
-    recipients = ["humbertoed@hwbcleaning.com", "Mrondinella@hwbcleaning.com"]
+    recipients = ["hdominguez@hwbcleaning.com", "Mrondinella@hwbcleaning.com"]
     
     for email in recipients:
         print(f"Dispatching financial report to {email}...")
