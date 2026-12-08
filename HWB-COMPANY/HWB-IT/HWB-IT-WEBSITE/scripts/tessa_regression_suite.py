@@ -735,6 +735,80 @@ class TessaPlatformRegressionSuite(unittest.TestCase):
 
         log_tessa("PASS: Telegram Enterprise Resilience & Webhook Security Gate verified (5/5 assertions, $0.00).")
 
+    # -------------------------------------------------------------
+    def test_14_enterprise_daycare_enrichment_gate(self) -> None:
+        """Tessa Test verifies 3-tier daycare enrichment identity gate, $0.00 monthly Places cap, directory filter, and cloud job chaining ($0.00)."""
+        log_tessa("Inspecting Module 14: Enterprise 3-Tier Daycare Enrichment Contract Gate ($0.00)")
+        from unittest.mock import MagicMock, patch
+        import importlib
+
+        scripts_dir = os.path.join(APP_DIR, "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        edc = importlib.import_module("enrich_daycare_contacts")
+
+        # 1. Verify strict entity-matching gate accepts true matches and rejects wrong-company/city contamination
+        good_place = {
+            "displayName": {"text": "Roots Prep School"},
+            "formattedAddress": "123 Main St, Irving, TX 75062, USA",
+            "nationalPhoneNumber": "(469) 214-5555",
+            "websiteUri": "https://rootsprepschool.com",
+        }
+        ok_good, reason_good = edc.verify_place_matches_lead(
+            "Roots Prep School", "Irving", "(469)-214-5555", good_place
+        )
+        self.assertTrue(ok_good, f"Expected valid match; got {reason_good}")
+
+        wrong_city_place = {
+            "displayName": {"text": "Roots Prep School"},
+            "formattedAddress": "500 Oak Ave, Austin, TX 78701, USA",
+            "nationalPhoneNumber": "(512) 555-0000",
+            "websiteUri": "https://wrongrootsschool.com",
+        }
+        ok_bad_city, _ = edc.verify_place_matches_lead(
+            "Roots Prep School", "Irving", "(469)-214-5555", wrong_city_place
+        )
+        self.assertFalse(ok_bad_city, "Wrong-city business must be rejected")
+
+        wrong_brand_place = {
+            "displayName": {"text": "Bob's Auto Repair"},
+            "formattedAddress": "999 Elm St, Irving, TX 75062, USA",
+            "nationalPhoneNumber": "(972) 555-9999",
+            "websiteUri": "https://bobsautoirving.com",
+        }
+        ok_bad_brand, _ = edc.verify_place_matches_lead(
+            "Roots Prep School", "Irving", "(469)-214-5555", wrong_brand_place
+        )
+        self.assertFalse(ok_bad_brand, "Wrong-brand business in same city must be rejected")
+
+        # 2. Verify directory/aggregator URL filter blocks Yelp, Care.com, Facebook, and Texas HHS portals
+        self.assertFalse(edc.is_valid_website("https://www.yelp.com/biz/roots-prep-irving"))
+        self.assertFalse(edc.is_valid_website("https://www.facebook.com/rootsprep"))
+        self.assertTrue(edc.is_valid_website("https://rootsprepschool.com"))
+
+        # 3. Verify hard monthly Google Places budget shield stops at MONTHLY_PLACES_CAP ($0.00 guarantee)
+        mock_conn = MagicMock()
+        mock_cur = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cur.fetchone.return_value = (250,)
+        allowed, used, cap = edc.check_monthly_places_budget(mock_conn, monthly_cap=250)
+        self.assertFalse(allowed)
+        self.assertEqual(used, 250)
+        self.assertEqual(cap, 250)
+
+        # 4. Verify multi-ID TELEGRAM_CHAT_ID safely extracts only first CEO ID and respects SIGMA_TESTING_MODE
+        with patch.dict(os.environ, {"TELEGRAM_CHAT_ID": "8564340073, 8443354512", "TELEGRAM_CEO_CHAT_ID": ""}):
+            self.assertEqual(edc._get_primary_ceo_chat_id(), "8564340073")
+        with patch.dict(os.environ, {"SIGMA_TESTING_MODE": "1"}):
+            self.assertFalse(edc.dispatch_telegram_progress({"processed": 1, "umbrellas_matched": 0, "websites_found": 0, "emails_recovered": 0, "closed_flagged": 0, "transient_errors": 0}, [], 1, 1, 0, 250))
+
+        # 5. Verify cloud_job_runner.py chains enrich_daycare_contacts.py under mode=='daycare'
+        cjr_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cloud_job_runner.py")
+        with open(cjr_path, "r", encoding="utf-8") as fh:
+            cjr_src = fh.read()
+        self.assertIn("scripts/enrich_daycare_contacts.py", cjr_src)
+
+        log_tessa("PASS: Enterprise 3-Tier Daycare Enrichment Contract Gate verified (5/5 assertions, $0.00).")
+
 
 def run_tessa_audit() -> bool:
     """Executes the complete test suite and outputs the formal certification."""

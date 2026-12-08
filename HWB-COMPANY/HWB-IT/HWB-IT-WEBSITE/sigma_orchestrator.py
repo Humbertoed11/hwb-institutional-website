@@ -99,14 +99,27 @@ class SigmaOrchestrator:
         except Exception as e:
             print(f"[ORCHESTRATOR] QMS sync failed: {e}")
 
-        # Trigger Daycare Registry Sync Daemon
+        # Trigger Daycare Registry Sync & Bounded 3-Tier Enrichment Daemon
         try:
             import subprocess
             import sys
             print("[ORCHESTRATOR] Triggering Daycare Registry sync...")
             subprocess.run([sys.executable, "scripts/daycare_registry_sync.py"], check=False)
+            print("[ORCHESTRATOR] Triggering Bounded 3-Tier Daycare Enrichment ($0.00 cap)...")
+            subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/enrich_daycare_contacts.py",
+                    "--limit",
+                    "10",
+                    "--min-capacity",
+                    "50",
+                    "--no-telegram",
+                ],
+                check=False,
+            )
         except Exception as e:
-            print(f"[ORCHESTRATOR] Daycare sync failed: {e}")
+            print(f"[ORCHESTRATOR] Daycare sync/enrichment failed: {e}")
 
         # Trigger Municipal Procurement & Master Contract Mining Daemon
         try:

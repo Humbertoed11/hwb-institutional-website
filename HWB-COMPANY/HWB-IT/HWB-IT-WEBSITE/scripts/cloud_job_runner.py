@@ -144,6 +144,21 @@ def run_job(mode: str) -> int:
                     timeout_sec=1200,
                 )
             )
+            results.append(
+                _run_subprocess(
+                    "DaycareEnrich",
+                    [
+                        py,
+                        "scripts/enrich_daycare_contacts.py",
+                        "--limit",
+                        "100",
+                        "--min-capacity",
+                        "50",
+                        "--no-telegram",
+                    ],
+                    timeout_sec=900,
+                )
+            )
         elif mode == "daily-bids":
             results.append(
                 _run_subprocess(
