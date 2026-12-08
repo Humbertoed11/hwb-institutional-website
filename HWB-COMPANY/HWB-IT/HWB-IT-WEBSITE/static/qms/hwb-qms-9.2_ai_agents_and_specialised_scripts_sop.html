@@ -6,7 +6,7 @@
     <!-- 0.0 DOCUMENT CONTROL -->
     <div class="sop-meta">
         <div class="meta-unit"><span class="meta-label">Document ID</span><span class="meta-val">HWB-QMS-9.2</span></div>
-        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">4.5.0</span></div>
+        <div class="meta-unit"><span class="meta-label">Version</span><span class="meta-val">4.6.0</span></div>
         <div class="meta-unit"><span class="meta-label">Status</span><span class="meta-val" style="color: #16a34a;">● APPROVED</span></div>
         <div class="meta-unit"><span class="meta-label">Clause</span><span class="meta-val">8.1 (Operational Planning &amp; Control)</span></div>
     </div>
@@ -22,11 +22,11 @@
             <tbody>
                 <tr><td><strong>Document Title</strong></td><td><strong>AI Agents &amp; Specialized Automation Scripts SOP</strong></td></tr>
                 <tr><td><strong>Document ID</strong></td><td>HWB-QMS-9.2</td></tr>
-                <tr><td><strong>Version</strong></td><td>4.5.0</td></tr>
+                <tr><td><strong>Version</strong></td><td>4.6.0</td></tr>
                 <tr><td><strong>Status</strong></td><td>APPROVED</td></tr>
                 <tr><td><strong>Author</strong></td><td>George (Systems Architect)</td></tr>
                 <tr><td><strong>Approved By</strong></td><td>Humberto Dominguez, CEO</td></tr>
-                <tr><td><strong>Effective Date</strong></td><td>11/12/2026</td></tr>
+                <tr><td><strong>Effective Date</strong></td><td>12/08/2026</td></tr>
                 <tr><td><strong>Department</strong></td><td>IT / Artificial Intelligence Department</td></tr>
                 <tr><td><strong>ISO Standard</strong></td><td>ISO 9001:2026 (ISO 9001:2015+Amd 1:2024) Clause 8.1 &amp; Clause 7.1.3 (Infrastructure)</td></tr>
             </tbody>
@@ -150,6 +150,18 @@
                     <td>Lauri Tells 24/7 SEO &amp; Client Growth Engine. Audits all 18 DFW City Hubs, 8 Facility Hubs, and 47 Sitemap URLs; executes read-only Google Analytics 4 Data API (<code>GA4_PROPERTY_ID</code>) and Google Search Console Search Analytics API (<code>GSC_SITE_URL</code> + <code>GOOGLE_SERVICE_ACCOUNT_JSON</code>) queries with deterministic <code>GRO-09</code> Striking-Distance (positions <code>8.0–20.0</code>) keyword ingestion into <code>"SEOKeywordRadar"</code> (returning <code>"DATA REQUIRED: PENDING GOOGLE SERVICE ACCOUNT VIEWER GRANT"</code> when credentials are absent).</td>
                 </tr>
                 <tr>
+                    <td><strong>scripts/cloud_job_runner.py</strong></td>
+                    <td>Azure Container Apps (<code>hwb-jobs:v5.7.17-jobs5</code>)</td>
+                    <td>Monthly &amp; Daily Cloud Cron</td>
+                    <td>Scheduled Live Azure runner inside <code>HWB-SIGMAJAN-PROD</code> (<code>hwb-job-daycare-monthly</code> + <code>hwb-job-bids-daily</code>) with PostgreSQL advisory locking, Backoffice <code>ActivityLog</code> writes, and 1-line CEO Telegram receipts. Automatically chains <code>daycare_registry_sync.py</code> with <code>enrich_daycare_contacts.py</code>.</td>
+                </tr>
+                <tr>
+                    <td><strong>scripts/enrich_daycare_contacts.py</strong> (<code>v3.0</code>)</td>
+                    <td>Azure Cloud Job &amp; Local Worker</td>
+                    <td>Post-Sync Chain (<code>$0.00/mo</code> Cap)</td>
+                    <td>Enterprise 3-Tier Daycare Contact Enrichment Engine (<code>BUG-201</code>): Tier 0 matches <code>"CorporateUmbrellas"</code> &amp; <code>"AIEmployeeStandingOrders"</code>; Tier 1 queries official Google Places API (New) Text Search (DFW Core Counties first, <code>--min-capacity 50</code>, strict phone OR city+brand match, hard <code>250/mo</code> free-tier cap in <code>"ApiBillingTracker"</code>); Tier 2 crawls verified official websites + single-connection TCP/UDP DNS <code>MX</code> checks into <code>"EmailDomainHealth"</code> (<code>mx_records</code>) with retry-safe state markers.</td>
+                </tr>
+                <tr>
                     <td><strong>sigma_sync.py</strong></td>
                     <td>Web App &amp; Worker</td>
                     <td>Session Close &amp; Pulse</td>
@@ -166,8 +178,8 @@
             <li><strong>Error Logging:</strong> If any background script encounters an unhandled exception or operational failure, the event must be immediately recorded to <code>docs/PROBLEMS-TO-SOLVE.md</code> per our institutional error logging mandate.</li>
             <li><strong>4-Tier Automated Quality Gate:</strong> Prior to any production deployment, the codebase must pass all 4 testing tiers with a 100% score:
                 <ul>
-                    <li><strong>Tier 1:</strong> Tessa Platform Regression Suite (11 modules) — <code>python3 scripts/tessa_regression_suite.py</code></li>
-                    <li><strong>Tier 2:</strong> Yamamoto Moto AI Estimator Suite (8 modules) — <code>python3 scripts/yamamoto_bid_test_suite.py</code></li>
+                    <li><strong>Tier 1:</strong> Tessa Platform Regression Suite (14 modules) — <code>python3 scripts/tessa_regression_suite.py</code></li>
+                    <li><strong>Tier 2:</strong> Yamamoto Moto AI Estimator Suite (10 modules) — <code>python3 scripts/yamamoto_bid_test_suite.py</code></li>
                     <li><strong>Tier 3:</strong> Site Security Rack #9 Suite (11 modules) — <code>python3 scripts/site_security_audit.py</code></li>
                     <li><strong>Tier 4:</strong> Enterprise Bot Defense Battery (6 modules) — <code>python3 scripts/bot_defense_test_suite.py</code></li>
                 </ul>
@@ -175,6 +187,8 @@
             <li><strong>Enterprise Context Resolver &amp; Anti-Narrowing Governance (ARCH-014):</strong> The Telegram listener and interactive assistant daemons must enforce Poka-Yoke anti-narrowing controls. Unconstrained <code>ILIKE</code> full-text matching against jobsite notes fields is strictly prohibited to prevent general business queries from binding to dense historical records (e.g. Bid #39). All inquiries must filter against the 120+ enterprise stop-word catalog, detect broad semantic phrases (<em>"our cost"</em>, <em>"system to be used"</em>, <em>"receive payments"</em>, <em>"website capabilities"</em>), fall back to <code>GENERAL_OPERATIONAL_CONTEXT</code>, and enforce Rule 7 prompt governance across all 4 core service lines.</li>
             <li><strong>24/7 Enterprise AI Employee Governance, Pre-Change Rollback Ledger &amp; FinOps Circuit Breaker (<code>BUG-163</code>):</strong> All autonomous and executive-directed mutations executed via <code>@Georgebytesbot</code> or <code>/api/v1/ai-employee/*</code> must first snapshot every affected database row's <code>before_state</code> into <code>"AIEmployeeChangeLedger"</code> and stage a Change-Set (<code>#CS-&lt;id&gt;</code>) with 1-tap Telegram inline buttons (<code>[✅ Apply #CS-&lt;id&gt;]</code> / <code>[↩️ Rollback #CS-&lt;id&gt;]</code>). Outbound Telegram messages enforce <code>link_preview_options: {"is_disabled": True}</code> to prevent third-party preview cards from obscuring reports. Every AI response is verified by the Deterministic Citation Firewall against live PostgreSQL IDs, and daily/monthly API spend is enforced by <code>"AIEmployeeBudgetLedger"</code> (<code>$0.50/day</code> and <code>$15.00/month</code> hard ceiling with zero-cost SQL fallback).</li>
             <li><strong>Proportional First-Pass Engineering &amp; Host PC Approval Gate (<code>GOV-04 Revised</code> / <code>SigmaKnowledgeScars #268</code> — <code>11/12/2026</code>):</strong> Mandatory chat-hook injection (<code>fortune500-closed-loop-governor</code> / <code>scripts/agy_fortune500_gate_hook.py</code>) is set to <code>"enabled": false</code> in <code>.agents/hooks.json</code> to prevent per-turn prompt bloat and speculative 4-layer wrapper inflation. All agent engineering enforces <strong>Smallest Proven Fix First</strong> (never invent new tables, daemons, cron loops, or multi-layer wrappers when a config edit, SQL index, or deleting dead code solves the measured bottleneck), freezes new meta-infrastructure unless required by an active customer or revenue campaign, and pauses for explicit CEO Humberto Dominguez approval before modifying any host PC file (<code>/mnt/c/...</code>, <code>.wslconfig</code>, Docker Desktop, <code>crontab</code>, <code>systemd</code>, or <code>.bashrc</code>).</li>
+            <li><strong>Verified Thin Telegram Messenger &amp; Backoffice Email Split (<code>BUG-200</code> — <code>12/08/2026</code>):</strong> Outlook email auditing, subcontractor inbox triage (<code>tool_audit_inbox_emails</code>), and direct <code>SUB-#xxxx</code> partner checks (<code>tool_inspect_subcontractor_partner</code> with explicit Local Dev vs. Live Azure notice) run inside shared backoffice <code>core/ai_employee/engine.py</code>. <code>scripts/telegram_listener.py</code> operates strictly as a verified thin messenger enforcing IPv4 routing in Docker, <code>HTTPAdapter(pool_maxsize=24)</code>, restart-safe <code>&lt;= 64</code>-byte button keys persisted in <code>"SystemSettings"</code>, a 3-step self-healing plain-text fallback cascade, truthful outbound <code>message_id</code> verification before marking <code>DELIVERED_VERIFIED</code> (otherwise stamping <code>DELIVERY_FAILED</code>), and automatic 60-second WAL replay up to 3 attempts (<code>FAILED_PERMANENT</code> alert on exhaustion). Cloud webhook ingress <code>POST /api/v1/telegram/webhook</code> (<code>blueprints/ai_employee_api.py</code>) fails closed with <code>HTTP 403</code> unless <code>X-Telegram-Bot-Api-Secret-Token</code> matches <code>TELEGRAM_WEBHOOK_SECRET</code>.</li>
+            <li><strong>Enterprise 3-Tier Daycare Enrichment &amp; <code>$0.00</code> Free-Tier Fiscal Shield (<code>BUG-201</code> — <code>12/08/2026</code>):</strong> Raw HTML search scraping is permanently retired. <code>scripts/enrich_daycare_contacts.py v3.0</code> chains automatically after <code>daycare_registry_sync.py</code> inside Azure <code>hwb-job-daycare-monthly</code> (<code>hwb-jobs:v5.7.17-jobs5</code>, <code>GOOGLE_MAPS_API_KEY</code> bound) and local <code>sigma_orchestrator.py</code>, enforcing strict phone OR city+brand verification, a hard <code>250/mo</code> free Google Places ceiling in <code>"ApiBillingTracker"</code>, single-connection DNS <code>MX</code> logging to <code>"EmailDomainHealth"</code> (<code>mx_records</code>), and retry-safe markers (<code>[ENRICHED_EMAIL]</code>, <code>[CONTACT_FORM_ONLY]</code> 90d, <code>[NO_WEBSITE_FOUND]</code> 60d, <code>[TRANSIENT_ERROR]</code> auto-retry).</li>
         </ol>
 
         <h2>5.0 Verification (Zero-Defect Check)</h2>
@@ -196,6 +210,12 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td style="text-align: left;">4.6.0</td>
+                    <td style="text-align: left;">12/08/2026</td>
+                    <td style="text-align: left;">George (Systems Architect)</td>
+                    <td style="text-align: left;">Codified <code>BUG-200</code> (shared backoffice Outlook email &amp; <code>SUB-#xxxx</code> engine in <code>core/ai_employee/engine.py</code>, verified thin Telegram messenger with restart-safe <code>&lt;= 64</code>-byte buttons, 3-step fallback, truthful <code>message_id</code> WAL gating, 60s retry replay, fail-closed <code>POST /api/v1/telegram/webhook</code>, and Live Azure <code>v5.7.17</code> <code>d124822</code>) and <code>BUG-201</code> (Enterprise 3-Tier Daycare Enrichment <code>v3.0</code> at <code>$0.00/mo</code> free Places cap chained live in Azure <code>hwb-jobs:v5.7.17-jobs5</code> <code>0d0c626</code>), certified <code>174/174</code> (<code>14/14</code> Tessa Grade A+). Approved by Humberto Dominguez, CEO.</td>
+                </tr>
                 <tr>
                     <td style="text-align: left;">4.5.0</td>
                     <td style="text-align: left;">11/12/2026</td>
