@@ -2433,7 +2433,7 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         self.assertEqual(seo_emp_json.get("worker_name"), "lauri_tells_seo_growth_24x7")
         self.assertEqual(seo_emp_json.get("seo_health_score"), 100.0)
         self.assertEqual(seo_emp_json.get("city_hubs_count"), 18)
-        self.assertEqual(seo_emp_json.get("sitemap_urls_count"), 46)
+        self.assertEqual(seo_emp_json.get("sitemap_urls_count"), 51)
 
         # Pillar 2: /robots.txt AI crawlers & unblocked /compliance and /ehsq
         r_rob = self.client.get("/robots.txt", headers={"Host": "www.hwbcleaning.com"})
@@ -9399,7 +9399,7 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         sm_root = ET.fromstring(r_sm.get_data(as_text=True))
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         sm_locs = [el.text.strip() for el in sm_root.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(sm_locs), 46, f"Expected 46 clean HTML URLs in /sitemap.xml, got {len(sm_locs)}")
+        self.assertEqual(len(sm_locs), 51, f"Expected 51 clean HTML URLs in /sitemap.xml, got {len(sm_locs)}")
         self.assertIn("https://www.hwbcleaning.com/academy/course/TRN-SAF-01", sm_locs)
         self.assertNotIn("https://www.hwbcleaning.com/llms.txt", sm_locs)
         self.assertNotIn("https://www.hwbcleaning.com/llms-full.txt", sm_locs)
@@ -9548,6 +9548,75 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         self.assertNotIn("214-808-7138", home_html)
         self.assertNotIn("Jason Nix", home_html)
         self.assertNotIn("972-207-7410", home_html)
+
+    def test_70_bug205_insights_hub_and_methodology_operations_gate(self):
+        """
+        BUG-205 /insights Editorial Hub & /methodology 4-Step Operations Gate:
+        1. /insights index returns 200 with CollectionPage + ItemList + BreadcrumbList JSON-LD and all 4 guides
+        2. All 4 /insights/<slug> articles return 200 with Article + Person (Humberto Dominguez) + 3-level BreadcrumbList
+        3. Unknown /insights/<slug> returns 404 cleanly
+        4. /sitemap.xml includes /insights and all 4 article URLs (51 clean HTML URLs total)
+        5. /methodology renders the 4-Step Building Operations System with links to /insights and /academy
+        6. Nav bar and footer link to /insights; zero prohibited jargon or competitor-target client leaks
+        """
+        import json
+        import re
+        from core.services.insights_catalog import INSIGHTS_ARTICLES
+
+        def _extract_types(html_str: str):
+            found = set()
+            for raw in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html_str, re.S | re.I):
+                d = json.loads(raw.strip())
+                nodes = d["@graph"] if isinstance(d, dict) and "@graph" in d else (d if isinstance(d, list) else [d])
+                for n in nodes:
+                    t = n.get("@type")
+                    for item in (t if isinstance(t, list) else ([t] if t else [])):
+                        found.add(item)
+            return found
+
+        anon_client = app.test_client()
+
+        r_idx = anon_client.get("/insights")
+        self.assertEqual(r_idx.status_code, 200)
+        idx_html = r_idx.get_data(as_text=True)
+        idx_types = _extract_types(idx_html)
+        self.assertIn("CollectionPage", idx_types)
+        self.assertIn("ItemList", idx_types)
+        self.assertIn("BreadcrumbList", idx_types)
+        self.assertIn("Humberto Dominguez", idx_html)
+
+        self.assertEqual(len(INSIGHTS_ARTICLES), 4)
+        for art in INSIGHTS_ARTICLES:
+            slug = art["slug"]
+            self.assertIn(f"/insights/{slug}", idx_html)
+            r_art = anon_client.get(f"/insights/{slug}")
+            self.assertEqual(r_art.status_code, 200, slug)
+            art_html = r_art.get_data(as_text=True)
+            art_types = _extract_types(art_html)
+            self.assertIn("Article", art_types, slug)
+            self.assertIn("BreadcrumbList", art_types, slug)
+            self.assertIn("Humberto Dominguez", art_html, slug)
+            for forbidden in (
+                "empirical", "statutory", "ludowici", "soc 2", "iso 9001",
+                "cheap", "cheaper", "cheapest", "lowball", "mistake",
+                "hype", "buzzwords", "backfires", "fallout", "blind spots",
+                "squeezing", "square-foot guess",
+            ):
+                self.assertNotIn(forbidden, art_html.lower(), f"{slug} violated Buyer-Respect/Jargon Gate: {forbidden}")
+
+        r_404 = anon_client.get("/insights/nonexistent-article-slug-404")
+        self.assertEqual(r_404.status_code, 404)
+
+        r_meth = anon_client.get("/methodology")
+        self.assertEqual(r_meth.status_code, 200)
+        meth_html = r_meth.get_data(as_text=True)
+        self.assertIn("Four-Step Building Operations", meth_html)
+        self.assertIn("Traffic-Zone Walkthrough", meth_html)
+        self.assertIn("Bilingual Room Checklists", meth_html)
+        self.assertIn('href="/insights"', meth_html)
+
+        home_html = anon_client.get("/").get_data(as_text=True)
+        self.assertIn('href="/insights"', home_html)
 
 
 if __name__ == "__main__":

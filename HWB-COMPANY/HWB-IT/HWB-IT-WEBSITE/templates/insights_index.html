@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Commercial Cleaning Insights &amp; Guides | HWB Cleaning{% endblock %}
+{% block og_title %}Commercial Cleaning Insights &amp; Field Guides | HWB Cleaning{% endblock %}
+{% block og_description %}Plainspoken commercial cleaning pricing guides, DFW labor math, daycare &amp; school standards, and practical technology breakdowns by HWB Cleaning Services LLC.{% endblock %}
+
+{% block head %}
+<meta name="description" content="Plainspoken commercial cleaning pricing guides, DFW labor math, daycare &amp; school standards, and practical technology breakdowns by HWB Cleaning Services LLC.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://www.hwbcleaning.com/insights#webpage",
+      "url": "https://www.hwbcleaning.com/insights",
+      "name": "Commercial Cleaning Insights & Operator Guides | HWB Cleaning",
+      "description": "Field-tested commercial cleaning pricing guides, quality planning frameworks, and facility maintenance articles authored by Humberto Dominguez, CEO of HWB Cleaning Services LLC.",
+      "publisher": {"@id": "https://www.hwbcleaning.com/#localbusiness"}
+    },
+    {
+      "@type": "ItemList",
+      "itemListElement": [
+        {% for art in articles %}
+        {
+          "@type": "ListItem",
+          "position": {{ loop.index }},
+          "url": "https://www.hwbcleaning.com/insights/{{ art.slug }}",
+          "name": {{ art.title | tojson }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.hwbcleaning.com/"},
+        {"@type": "ListItem", "position": 2, "name": "Insights & Guides", "item": "https://www.hwbcleaning.com/insights"}
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<section style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #ffffff; padding: 5.5rem 0 4.5rem;">
+    <div class="content-wrapper" style="max-width: 1080px; margin: 0 auto; text-align: center;">
+        <span style="display: inline-block; background: rgba(59, 130, 246, 0.22); color: #bfdbfe; border: 1px solid rgba(147, 197, 253, 0.35); border-radius: 999px; padding: 0.3rem 0.9rem; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;">Operator Field Guides &bull; Dallas-Fort Worth</span>
+        <h1 style="font-size: clamp(2rem, 4vw, 3rem); font-weight: 900; color: #ffffff; margin: 1rem auto 1.15rem; max-width: 860px; line-height: 1.15;">Commercial Cleaning Insights &amp; Practical Guides</h1>
+        <p style="font-size: 1.1rem; color: #cbd5e1; max-width: 740px; margin: 0 auto; line-height: 1.65;">Real labor math, quality-planning checklists, and straightforward answers for facility managers, childcare directors, school leaders, and property owners across North Texas.</p>
+    </div>
+</section>
+
+<section class="section-white" style="padding: 4.5rem 0 5.5rem; background: #f8fafc;">
+    <div class="content-wrapper" style="max-width: 1100px; margin: 0 auto;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1.75rem;">
+            {% for art in articles %}
+            <article style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);">
+                <a href="{{ url_for('public.insight_article', slug=art.slug) }}" style="display: block; height: 195px; overflow: hidden; background: #0f172a;">
+                    <img src="{{ art.hero_image }}" alt="{{ art.title }}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                </a>
+                <div style="padding: 1.65rem; display: flex; flex-direction: column; flex: 1;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <span style="font-size: 0.72rem; font-weight: 800; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.2rem 0.65rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em;">{{ art.category }}</span>
+                        <span style="font-size: 0.78rem; font-weight: 600; color: #64748b;">{{ art.read_time }}</span>
+                    </div>
+                    <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; line-height: 1.3; margin: 0 0 0.75rem 0;">
+                        <a href="{{ url_for('public.insight_article', slug=art.slug) }}" style="color: inherit; text-decoration: none;">{{ art.title }}</a>
+                    </h2>
+                    <p style="font-size: 0.94rem; color: #475569; line-height: 1.65; margin: 0 0 1.4rem 0; flex: 1;">{{ art.summary }}</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 1rem;">
+                        <span style="font-size: 0.8rem; font-weight: 600; color: #64748b;">By {{ author.name }}</span>
+                        <a href="{{ url_for('public.insight_article', slug=art.slug) }}" style="font-size: 0.88rem; font-weight: 800; color: #2563eb; text-decoration: none;">Read Full Guide &rarr;</a>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <!-- Author & Operations Credentials Strip -->
+        <div style="margin-top: 3.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #2563eb; border-radius: 12px; padding: 1.75rem 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.5rem;">
+            <div style="max-width: 680px;">
+                <div style="font-size: 0.74rem; font-weight: 800; color: #2563eb; text-transform: uppercase; letter-spacing: 0.08em;">Written From Field Experience</div>
+                <h2 style="font-size: 1.3rem; font-weight: 800; color: #0f172a; margin: 0.35rem 0 0.5rem 0;">{{ author.name }} &mdash; {{ author.job_title }}</h2>
+                <p style="font-size: 0.92rem; color: #475569; line-height: 1.6; margin: 0;">{{ author.bio }}</p>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                <a href="{{ url_for('methodology') }}" class="isc-btn isc-btn-outline" style="height: 38px; padding: 0 1.2rem; border-radius: 6px; font-weight: 700; font-size: 0.86rem; text-decoration: none; display: inline-flex; align-items: center;">How HWB Manages Buildings</a>
+                <a href="{{ url_for('get_quote') }}" class="isc-btn isc-btn-primary" style="height: 38px; padding: 0 1.2rem; border-radius: 6px; font-weight: 700; font-size: 0.86rem; text-decoration: none; display: inline-flex; align-items: center;">Request a Walkthrough</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

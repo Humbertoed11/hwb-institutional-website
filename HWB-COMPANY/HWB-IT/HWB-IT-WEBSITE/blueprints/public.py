@@ -1268,6 +1268,37 @@ def ehsq():
 def methodology():
     return render_template('methodology.html')
 
+
+@public_bp.route('/insights', endpoint='insights_index')
+def insights_index():
+    """Public Commercial Cleaning Insights & Operator Guides Hub (BUG-205)."""
+    from core.services.insights_catalog import INSIGHTS_AUTHOR, get_all_insights
+    return render_template(
+        'insights_index.html',
+        articles=get_all_insights(),
+        author=INSIGHTS_AUTHOR,
+    )
+
+
+@public_bp.route('/insights/<slug>', endpoint='insight_article')
+def insight_article(slug: str):
+    """Individual Operator Insight Article with Article + Person + BreadcrumbList Schema (BUG-205)."""
+    from core.services.insights_catalog import (
+        INSIGHTS_AUTHOR,
+        get_all_insights,
+        get_insight_by_slug,
+    )
+    article = get_insight_by_slug(slug)
+    if not article:
+        abort(404)
+    related = [a for a in get_all_insights() if a['slug'] != article['slug']]
+    return render_template(
+        'insight_article.html',
+        article=article,
+        author=INSIGHTS_AUTHOR,
+        related_articles=related,
+    )
+
 @public_bp.route('/privacy-policy', endpoint='privacy_policy')
 def privacy_policy():
     return render_template('privacy_policy.html')

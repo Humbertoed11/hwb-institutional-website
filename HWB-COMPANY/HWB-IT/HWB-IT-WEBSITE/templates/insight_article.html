@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}{{ article.seo_title }}{% endblock %}
+{% block og_title %}{{ article.title }}{% endblock %}
+{% block og_description %}{{ article.meta_desc }}{% endblock %}
+{% block og_image %}https://www.hwbcleaning.com{{ article.hero_image }}{% endblock %}
+{% block twitter_image %}https://www.hwbcleaning.com{{ article.hero_image }}{% endblock %}
+
+{% block head %}
+<meta name="description" content="{{ article.meta_desc }}">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://www.hwbcleaning.com/insights/{{ article.slug }}#article",
+      "headline": {{ article.title | tojson }},
+      "description": {{ article.meta_desc | tojson }},
+      "image": {{ ("https://www.hwbcleaning.com" ~ article.hero_image) | tojson }},
+      "author": {
+        "@type": "Person",
+        "name": {{ author.name | tojson }},
+        "jobTitle": {{ author.job_title | tojson }},
+        "worksFor": {"@id": "https://www.hwbcleaning.com/#localbusiness"}
+      },
+      "publisher": {"@id": "https://www.hwbcleaning.com/#localbusiness"},
+      "datePublished": {{ article.date_published | tojson }},
+      "dateModified": {{ article.date_published | tojson }},
+      "mainEntityOfPage": "https://www.hwbcleaning.com/insights/{{ article.slug }}"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.hwbcleaning.com/"},
+        {"@type": "ListItem", "position": 2, "name": "Insights & Guides", "item": "https://www.hwbcleaning.com/insights"},
+        {"@type": "ListItem", "position": 3, "name": {{ article.title | tojson }}, "item": "https://www.hwbcleaning.com/insights/{{ article.slug }}"}
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<section style="background: #0f172a; color: #ffffff; padding: 4.5rem 0 3.75rem;">
+    <div class="content-wrapper" style="max-width: 860px; margin: 0 auto;">
+        <nav aria-label="Breadcrumb" style="font-size: 0.84rem; color: #94a3b8; margin-bottom: 1.25rem;">
+            <a href="/" style="color: #cbd5e1; text-decoration: none;">Home</a>
+            <span style="margin: 0 0.45rem;">/</span>
+            <a href="{{ url_for('public.insights_index') }}" style="color: #cbd5e1; text-decoration: none;">Insights &amp; Guides</a>
+            <span style="margin: 0 0.45rem;">/</span>
+            <span style="color: #93c5fd;">{{ article.category }}</span>
+        </nav>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem;">
+            <span style="font-size: 0.74rem; font-weight: 800; color: #93c5fd; background: rgba(59, 130, 246, 0.22); border: 1px solid rgba(147, 197, 253, 0.35); padding: 0.24rem 0.75rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.06em;">{{ article.category }}</span>
+            <span style="font-size: 0.84rem; color: #cbd5e1;">{{ article.date_display }} &bull; {{ article.read_time }}</span>
+        </div>
+
+        <h1 style="font-size: clamp(1.85rem, 3.6vw, 2.75rem); font-weight: 900; color: #ffffff; line-height: 1.18; margin: 0 0 1.25rem 0;">{{ article.title }}</h1>
+        <p style="font-size: 1.08rem; color: #cbd5e1; line-height: 1.65; margin: 0 0 1.5rem 0;">{{ article.summary }}</p>
+        <div style="font-size: 0.88rem; color: #e2e8f0; font-weight: 600;">
+            By <strong>{{ author.name }}</strong>, {{ author.job_title }} &mdash; {{ author.organization }}
+        </div>
+    </div>
+</section>
+
+<article class="section-white" style="padding: 3.5rem 0 5rem;">
+    <div class="content-wrapper" style="max-width: 860px; margin: 0 auto;">
+        <div style="border-radius: 12px; overflow: hidden; margin-bottom: 2.5rem; max-height: 380px; background: #0f172a;">
+            <img src="{{ article.hero_image }}" alt="{{ article.title }}" decoding="async" style="width: 100%; height: 100%; max-height: 380px; object-fit: cover; display: block;">
+        </div>
+
+        {% for para in article.lead_paragraphs %}
+        <p style="font-size: 1.06rem; color: #334155; line-height: 1.8; margin: 0 0 1.35rem 0;">{{ para }}</p>
+        {% endfor %}
+
+        {% for sec in article.sections %}
+        <section style="margin-top: 2.75rem;">
+            <h2 style="font-size: 1.55rem; font-weight: 800; color: #0f172a; line-height: 1.3; margin: 0 0 1rem 0;">{{ sec.heading }}</h2>
+            {% for para in sec.get('paragraphs', []) %}
+            <p style="font-size: 1.02rem; color: #334155; line-height: 1.8; margin: 0 0 1.15rem 0;">{{ para }}</p>
+            {% endfor %}
+
+            {% if sec.get('bullets') %}
+            <ul style="margin: 0.75rem 0 1.35rem 0; padding-left: 1.35rem; color: #334155; line-height: 1.75; font-size: 1rem;">
+                {% for b in sec.bullets %}
+                <li style="margin-bottom: 0.65rem;">{{ b }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            {% if sec.get('table') %}
+            <div style="overflow-x: auto; margin: 1.5rem 0 1.75rem; border: 1px solid #e2e8f0; border-radius: 10px;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.92rem; text-align: left; background: #ffffff;">
+                    <thead>
+                        <tr style="background: #0f172a; color: #ffffff;">
+                            {% for h in sec.table.headers %}
+                            <th style="padding: 0.85rem 1rem; font-weight: 700;">{{ h }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in sec.table.rows %}
+                        <tr style="border-top: 1px solid #e2e8f0; {% if loop.index == 3 %}background: #eff6ff;{% endif %}">
+                            {% for cell in row %}
+                            <td style="padding: 0.85rem 1rem; color: #1e293b; line-height: 1.55; {% if loop.first %}font-weight: 800;{% endif %}">{{ cell }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            {% if sec.get('callout') %}
+            <blockquote style="margin: 1.5rem 0; padding: 1.35rem 1.5rem; background: #eff6ff; border-left: 4px solid #2563eb; border-radius: 0 10px 10px 0; font-size: 1.05rem; font-weight: 700; color: #0f172a; line-height: 1.6;">
+                {{ sec.callout }}
+            </blockquote>
+            {% endif %}
+
+            {% if sec.get('closing_note') %}
+            <p style="font-size: 1rem; color: #334155; line-height: 1.8; margin: 0.75rem 0 0 0;">{{ sec.closing_note }}</p>
+            {% endif %}
+        </section>
+        {% endfor %}
+
+        <!-- Article Conversion Box -->
+        <div style="margin-top: 3.5rem; background: #0f172a; color: #ffffff; border-radius: 14px; padding: 2.25rem;">
+            <h2 style="font-size: 1.5rem; font-weight: 800; color: #ffffff; margin: 0 0 0.75rem 0;">Planning Commercial Cleaning or Floor Care in Dallas-Fort Worth?</h2>
+            <p style="font-size: 1rem; color: #cbd5e1; line-height: 1.65; margin: 0 0 1.5rem 0;">HWB Cleaning Services LLC provides complimentary on-site walkthroughs and clear, hour-backed written proposals tailored to your real building—never generic square-foot averages.</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.85rem;">
+                <a href="{{ url_for('get_quote', utm_source='website', utm_medium='insights', utm_campaign=article.utm_campaign) }}" class="isc-btn isc-btn-primary" style="height: 40px; padding: 0 1.5rem; border-radius: 6px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center;">Request a Walkthrough &amp; Written Quote</a>
+                <a href="{{ article.related_service_url }}" style="height: 40px; padding: 0 1.35rem; border-radius: 6px; font-weight: 700; color: #ffffff; border: 1px solid rgba(255,255,255,0.3); text-decoration: none; display: inline-flex; align-items: center; font-size: 0.9rem;">{{ article.related_service_label }}</a>
+            </div>
+        </div>
+
+        <!-- Author Bio -->
+        <div style="margin-top: 2.25rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem;">
+            <div style="font-size: 0.72rem; font-weight: 800; color: #2563eb; text-transform: uppercase; letter-spacing: 0.08em;">About the Author</div>
+            <h3 style="font-size: 1.1rem; font-weight: 800; color: #0f172a; margin: 0.3rem 0 0.45rem 0;">{{ author.name }} &mdash; {{ author.job_title }}, {{ author.organization }}</h3>
+            <p style="font-size: 0.92rem; color: #475569; line-height: 1.6; margin: 0;">{{ author.bio }}</p>
+        </div>
+
+        {% if related_articles %}
+        <div style="margin-top: 3.5rem;">
+            <h2 style="font-size: 1.4rem; font-weight: 800; color: #0f172a; margin: 0 0 1.25rem 0;">More Operator Guides from HWB Cleaning</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.15rem;">
+                {% for rel in related_articles %}
+                <a href="{{ url_for('public.insight_article', slug=rel.slug) }}" style="display: block; text-decoration: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem;">
+                    <div style="font-size: 0.72rem; font-weight: 800; color: #2563eb; text-transform: uppercase; letter-spacing: 0.05em;">{{ rel.category }}</div>
+                    <h3 style="font-size: 1rem; font-weight: 800; color: #0f172a; line-height: 1.35; margin: 0.4rem 0 0.5rem 0;">{{ rel.title }}</h3>
+                    <span style="font-size: 0.82rem; font-weight: 700; color: #2563eb;">Read Guide &rarr;</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</article>
+{% endblock %}
