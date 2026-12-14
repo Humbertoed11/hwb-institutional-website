@@ -9618,6 +9618,28 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         home_html = anon_client.get("/").get_data(as_text=True)
         self.assertIn('href="/insights"', home_html)
 
+        # Site-wide Buyer-Respect & Client-Protection Tone Gate across ALL 51 sitemap URLs
+        import xml.etree.ElementTree as ET
+        sm_xml = anon_client.get("/sitemap.xml").get_data(as_text=True)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        sm_locs = [el.text.strip() for el in ET.fromstring(sm_xml).findall("sm:url/sm:loc", ns)]
+        self.assertEqual(len(sm_locs), 51)
+        sitewide_forbidden = (
+            "cheap", "cheaper", "cheapest", "lowball", "hype", "buzzwords",
+            "backfires", "fallout", "blind spots", "squeezing",
+            "square-foot guess", "ludowici", "empirical",
+        )
+        for loc in sm_locs:
+            path = loc.replace("https://www.hwbcleaning.com", "") or "/"
+            r_pub = anon_client.get(path)
+            self.assertEqual(r_pub.status_code, 200, path)
+            pub_low = r_pub.get_data(as_text=True).lower()
+            for term in sitewide_forbidden:
+                self.assertIsNone(
+                    re.search(r"\b" + re.escape(term) + r"\b", pub_low),
+                    f"Public route {path} violated site-wide Buyer-Respect/Client-Protection Gate: {term}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
