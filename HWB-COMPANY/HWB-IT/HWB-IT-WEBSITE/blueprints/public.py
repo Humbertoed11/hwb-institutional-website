@@ -49,7 +49,7 @@ LOCATIONS_DATA = {
             },
             {
                 'q': 'How is commercial office cleaning priced in McKinney, TX?',
-                'a': 'HWB Cleaning does not use one-size-fits-all square-foot rates. Because headquarters is located in McKinney, a supervisor meets on-site for a walkthrough to review the offices, restrooms, floors, and weekly schedule, and a clear written quote will be provided.'
+                'a': 'HWB Cleaning does not use one-size-fits-all square-foot rates. Because local Collin County supervisors cover McKinney daily, a supervisor meets on-site for a walkthrough to review the offices, restrooms, floors, and weekly schedule, and a clear written quote will be provided.'
             }
         ]
     },
@@ -109,7 +109,7 @@ LOCATIONS_DATA = {
         'title': 'Commercial Cleaning & Janitorial in Dallas, TX | HWB Cleaning',
         'h1': 'Commercial Cleaning & Janitorial Services in Dallas, TX',
         'meta_desc': 'OSHA-compliant commercial cleaning, nightly office janitorial, warehouse floor scrubbing, and 3-phase post-construction cleanup in Dallas, TX. Request a quote.',
-        'desc': 'Serving multi-tenant office towers, medical clinics, private schools, and distribution centers across Downtown and Uptown Dallas, the Stemmons Corridor, the Medical District, LBJ Freeway, and North Dallas with verifiable checklists and insured crews.',
+        'desc': 'Serving multi-tenant office towers, medical clinics, private schools, and distribution centers across Downtown and Uptown Dallas, the Stemmons Corridor, the Medical District, LBJ Freeway, and North Dallas with written room checklists and insured crews.',
         'faqs': [
             {
                 'q': 'What areas of Dallas does HWB Cleaning Services LLC cover?',
@@ -180,7 +180,7 @@ LOCATIONS_DATA = {
         'corridors': ['Las Colinas Urban Center', 'DFW Airport Freeport Logistics Corridor', 'SH-114 & John Carpenter Freeway', 'Royal Lane & Valley Ranch', 'SH-183 Commercial Corridor'],
         'title': 'Commercial Cleaning in Irving & Las Colinas, TX | HWB Cleaning',
         'h1': 'Commercial Cleaning & Janitorial Services in Irving & Las Colinas',
-        'meta_desc': 'ISO 9001:2026 & OSHA-compliant commercial cleaning, corporate janitorial, and post-construction cleanup in Irving and Las Colinas, TX. Get a quote today.',
+        'meta_desc': 'Reliable commercial cleaning, corporate janitorial, and post-construction cleanup in Irving and Las Colinas, TX. Request a custom walkthrough quote.',
         'desc': 'Delivering clinical-grade nightly janitorial, day porter staffing, and specialty floor care for corporate headquarters, medical plazas, and logistics hubs across Irving, Las Colinas, and DFW Airport corridors.',
         'faqs': [
             {
@@ -204,7 +204,7 @@ LOCATIONS_DATA = {
         'corridors': ['Telecom Corridor (US-75)', 'CityLine Mixed-Use Corporate District', 'Campbell Road & Arapaho Tech Parks', 'President George Bush Turnpike (SH-190)'],
         'title': 'Commercial Cleaning & Janitorial in Richardson | HWB Cleaning',
         'h1': 'Commercial Cleaning & Janitorial Services in Richardson',
-        'meta_desc': 'ISO 9001:2026 commercial cleaning, data center sanitation, and office janitorial services in Richardson and the Telecom Corridor, TX. Request a quote.',
+        'meta_desc': 'Dependable commercial cleaning, office janitorial, and floor care in Richardson and the Telecom Corridor, TX. Request a custom walkthrough quote.',
         'desc': 'Supporting technology campuses, defense contractors, and Class-A office buildings across Richardson, the Telecom Corridor, and CityLine with vetted, badged cleaning technicians.',
         'faqs': [
             {
@@ -217,7 +217,7 @@ LOCATIONS_DATA = {
             },
             {
                 'q': 'Are flexible after-hours cleaning schedules available in Richardson?',
-                'a': 'Yes. Cleaning schedules are customized for 1x to 7x per week, including evening, overnight, and weekend windows tailored to building security protocols.'
+                'a': 'Yes. Cleaning schedules are customized for 1x to 7x per week, including evening, overnight, and weekend windows tailored to building security rules.'
             }
         ]
     },
@@ -233,7 +233,7 @@ LOCATIONS_DATA = {
         'faqs': [
             {
                 'q': 'How close is HWB Cleaning Services LLC to commercial buildings in Allen, TX?',
-                'a': 'HWB headquarters in neighboring McKinney is less than 10 minutes north on US-75, allowing rapid daily supervision, supply restocking, and emergency response for all commercial properties in Allen (75002, 75013).'
+                'a': 'HWB Cleaning Services LLC runs dedicated Collin County field supervisors along US-75 and SH-121, allowing rapid daily supervision, supply restocking, and fast response for commercial properties across Allen (75002, 75013).'
             },
             {
                 'q': 'Does HWB clean child care centers, Montessori schools, and medical offices in Allen?',
@@ -463,6 +463,229 @@ LOCATIONS_DATA = {
     }
 }
 
+# Verified Commercial Client References (Empirical Signed Letters on File — BUG-204)
+# Active recurring client names are intentionally excluded to prevent competitor targeting.
+VERIFIED_DFW_REFERENCES = {
+    'urban_bluff_dallas': {
+        'client': 'Urban Bluff Industrial',
+        'location': 'Dallas, TX (North Dallas Corridor)',
+        'tenure': 'Commercial & Industrial Reference',
+        'scope': 'General Janitorial, Restoration & Specialty Floor Care',
+        'quote': 'Their team was professional, responsive, punctual, and attentive to our facility’s schedule, safety and cleanliness standards. They performed satisfactorily on all work completed for our facilities.',
+        'attribution': 'Partner — Urban Bluff Industrial (Signed Reference Letter on File)',
+    },
+    'ntx_dealz_arlington': {
+        'client': 'NTX Dealz',
+        'location': 'Arlington, TX (Mid-Cities / Tarrant County)',
+        'tenure': '7+ Years Commercial Relationship',
+        'scope': 'Warehouse Cleaning, Property Cleanouts & Floor Maintenance',
+        'quote': 'HWB Cleaning Company has been a valuable resource over the years, providing dependable support for commercial cleaning, warehouse work, and floor maintenance.',
+        'attribution': 'Managing Director & Owner — NTX Dealz (Signed Reference Letter on File)',
+    },
+}
+
+# Substantive City-Specific Local Operations, Proactive Site Planning & Regional Mesh (BUG-204)
+CITY_LOCAL_OPERATIONS = {
+    'dallas': {
+        'local_overview': 'Dallas commercial buildings span multi-tenant Downtown and Uptown towers, Design District showrooms, Southwestern Medical District clinics, and high-bay Stemmons Corridor distribution hubs. HWB Cleaning Services LLC has maintained active commercial facilities in Dallas since January 2018, coordinating badged after-hours access, loading-dock staging, and room-by-room floor care across Dallas County.',
+        'local_challenges': [
+            'Downtown & Uptown Security & Freight Coordination: Badged technicians follow strict building keycard logs, freight-elevator sign-ins, and quiet after-hours lock-up rules across multi-tenant towers.',
+            'Design District & Showroom Floor Finish Protection: Showroom tile, stone, and polished concrete receive exact neutral-cleaner dilution so floors dry streak-free without dulling residue before morning clients arrive.',
+            'Stemmons & I-635 Dust and Dock Traffic Control: Industrial auto-scrubbers and HEPA vacuums remove heavy truck-bay grit and tracked-in dust from warehouse offices and restrooms.',
+        ],
+        'nearby_cities': ['richardson', 'addison', 'irving', 'plano', 'grand-prairie'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'plano': {
+        'local_overview': 'Plano pairs high-density corporate headquarters in Legacy West and Granite Park with medical plazas along Preston Road, private academies, and light-industrial R&D buildings along US-75 and Plano Parkway. HWB structures Plano cleaning schedules around executive conference traffic, daytime lobby upkeep, and documented after-hours checklists.',
+        'local_challenges': [
+            'Legacy West & Granite Park Multi-Shift Coverage: Uniformed day porters keep high-traffic lobbies, coffee stations, and restrooms refreshed between meetings while night teams handle full sanitization.',
+            'Preston Road & Coit Medical/Childcare Separation: Strictly separated 4-color microfiber cloths prevent cross-contact between restroom fixtures, breakrooms, exam rooms, and classrooms.',
+            'East Plano Flex & VCT Floor Maintenance: Scheduled machine scrubbing, burnishing, and multi-coat VCT refinishing keep high-traffic hallways bright without disrupting weekday office shifts.',
+        ],
+        'nearby_cities': ['frisco', 'richardson', 'allen', 'addison', 'dallas'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'frisco': {
+        'local_overview': 'Frisco is one of North Texas’s most active corridors for Class-A office suites, pediatric and medical plazas, private schools, and commercial finish-outs around Hall Park, The Star, Frisco Station, and PGA Parkway. HWB plans Frisco accounts to handle fine construction dust from nearby growth while protecting new glass, flooring, and finishes.',
+        'local_challenges': [
+            'Fine Exterior Construction Dust Control: Active development along the Dallas North Tollway and PGA Parkway tracks fine silt into lobbies; HEPA vacuuming and clean flat-mops protect new LVT and tile.',
+            'Medical, Dental & Private Academy Readiness: Background-checked evening crews reset waiting areas, classrooms, and restrooms before 6:30 AM arrivals with zero sticky floor residue.',
+            '3-Phase Finish-Out Handovers for General Contractors: PPE-trained final-clean teams remove paint specks, adhesive, and drywall dust so Frisco build-outs pass superintendent walkthroughs cleanly.',
+        ],
+        'nearby_cities': ['plano', 'mckinney', 'prosper', 'allen', 'denton'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'mckinney': {
+        'local_overview': 'McKinney combines corporate campuses in Craig Ranch, clinics and childcare centers along SH-121 and Eldorado Parkway, historic downtown commercial spaces, and expanding industrial parks near McKinney National Airport. Local Collin County supervisors walk McKinney sites directly so every room checklist matches the building’s real daily traffic.',
+        'local_challenges': [
+            'Craig Ranch & SH-121 Office Consistency: Dedicated local supervisors audit restrooms, breakrooms, and conference glass regularly so recurring night crews stay consistent month after month.',
+            'Childcare & School Morning-Drop-Off Standards: Proper neutral-cleaner measurement keeps classroom and toddler restroom floors smooth, dry, and safe without chemical buildup.',
+            'Airport Corridor Industrial & New Build Support: Scheduled concrete scrubbing and 3-phase post-construction final cleans keep McKinney warehouses and new commercial spaces inspection-ready.',
+        ],
+        'nearby_cities': ['allen', 'frisco', 'prosper', 'celina', 'plano'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'fort-worth': {
+        'local_overview': 'Fort Worth’s commercial footprint spans heavy 3PL distribution centers along the AllianceTexas I-35W corridor, Centreport corporate offices, Near Southside medical clinics, and Downtown Sundance Square buildings. HWB pairs heavy industrial floor equipment with clinical office crews across Tarrant County.',
+        'local_challenges': [
+            'AllianceTexas & I-35W Forklift-Safe Floor Scrubbing: Ride-on and walk-behind scrubbers clear pallet scraps, tire marks, and oil residue around live shift handovers without slowing dock flow.',
+            'Near Southside Medical & Office Sanitation: Color-coded microfiber separation and HEPA filtration protect patient waiting rooms, exam areas, and multi-tenant professional suites.',
+            'Tarrant County New Construction Handover: Safety-trained crews execute Rough, Final, and Touch-Up phases for industrial tilt-walls, medical suites, and retail builds.',
+        ],
+        'nearby_cities': ['arlington', 'grand-prairie', 'southlake', 'mansfield', 'denton'],
+        'primary_ref_key': 'ntx_dealz_arlington',
+        'secondary_ref_key': 'urban_bluff_dallas',
+    },
+    'arlington': {
+        'local_overview': 'Arlington anchors the Mid-Cities industrial and commercial core along the SH-360 Great Southwest Industrial District, I-30 corporate corridors, and I-20 medical and retail plazas. HWB brings more than seven years of proven commercial, warehouse, and floor-maintenance service in Arlington backed by signed client references.',
+        'local_challenges': [
+            'Great Southwest Industrial Shift Restrooms & Floors: High-volume breakrooms, locker rooms, and concrete aisles receive scheduled degreasing and sanitization timed around plant shifts.',
+            'Multi-Tenant Office & Clinic Upkeep Along I-30 and I-20: Evening janitorial crews reset reception glass, exam corridors, and restrooms with documented lock-up verification.',
+            'Turnkey Property Cleanouts & Floor Restoration: Rapid-mobilization teams handle warehouse cleanouts, VCT strip-and-wax renewals, and post-construction turnarounds across Arlington.',
+        ],
+        'nearby_cities': ['grand-prairie', 'fort-worth', 'mansfield', 'irving', 'southlake'],
+        'primary_ref_key': 'ntx_dealz_arlington',
+        'secondary_ref_key': 'urban_bluff_dallas',
+    },
+    'irving': {
+        'local_overview': 'Irving blends Class-A corporate towers in Las Colinas with airfreight and logistics warehouses along Freeport Parkway near DFW Airport and Valley Ranch medical plazas. HWB supports Irving property managers with COI-ready compliance documentation, day porters, and after-hours crews.',
+        'local_challenges': [
+            'Las Colinas Class-A Property Management Standards: Property-specific Certificates of Insurance, uniformed staff, and strict lobby glass and stone care protect tenant satisfaction.',
+            'Freeport & DFW Airport 24/7 Logistics Traffic: Crews coordinate around round-the-clock airfreight shifts to keep dock offices, restrooms, and concrete lanes clear of debris.',
+            'Valley Ranch & SH-114 Executive Office Security: Background-checked teams follow suite alarm steps and leave employee workstations undisturbed.',
+        ],
+        'nearby_cities': ['dallas', 'addison', 'grand-prairie', 'arlington', 'southlake'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'richardson': {
+        'local_overview': 'Richardson’s Telecom Corridor along US-75, CityLine corporate campuses, and Campbell Road engineering parks require quiet, detail-focused janitorial crews comfortable with badge-controlled buildings and sensitive technical spaces. HWB builds room-by-room scopes that protect electronics, labs, and executive common areas.',
+        'local_challenges': [
+            'Low-Dust Care Around Tech & Engineering Spaces: Damp microfiber dusting and HEPA backpack vacuums capture fine particulates without dispersing dust near server racks or lab benches.',
+            'CityLine High-Traffic Lobby & Restroom Resets: Coordinated daytime porter visits and nightly deep sanitization keep multi-floor tenant spaces ready for clients and staff.',
+            'Strict Badge & Alarm Verification: Every Richardson crew follows written door-lock, alarm-arming, and after-hours sign-out checklists.',
+        ],
+        'nearby_cities': ['plano', 'dallas', 'addison', 'allen', 'rockwall'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'allen': {
+        'local_overview': 'Allen’s commercial mix centers on Watters Creek offices, US-75 corporate suites, Exchange Parkway medical clinics, and family-focused daycares and private schools. Local Collin County supervisors keep Allen accounts closely monitored with quick supply restocking and responsive walkthrough support.',
+        'local_challenges': [
+            'Childcare & Private School Safe Floor Chemistry: Exact neutral dilution leaves classroom vinyl and tile smooth and dry—never sticky—for early morning drop-off.',
+            'Watters Creek & US-75 Client-Facing Appearance: Entry glass, reception counters, and shared restrooms are detailed nightly to maintain a crisp first impression.',
+            'Bundled Quarterly Floor & Carpet Care: Combining nightly janitorial with scheduled VCT burnishing and carpet extraction extends flooring life across high-traffic hallways.',
+        ],
+        'nearby_cities': ['mckinney', 'plano', 'frisco', 'richardson', 'prosper'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'addison': {
+        'local_overview': 'Addison packs executive headquarters, financial and legal suites, corporate aviation hangars near Addison Airport, and busy Belt Line Road commercial plazas into a compact, high-expectation business hub. HWB delivers detail-first office cleaning and glass care tailored to client-facing suites.',
+        'local_challenges': [
+            'Conference Glass & Executive Finish Care: Streak-free glass partitions, spotless boardrooms, and dust-free millwork keep client presentations sharp.',
+            'Addison Airport Hangar & Office Maintenance: Specialized floor scrubbing for hangar transitions paired with executive suite janitorial under one accountable supervisor.',
+            'High-Frequency Multi-Tenant Restrooms: Thorough restroom sanitization and consumable restocking prevent mid-week shortages in busy Quorum Drive buildings.',
+        ],
+        'nearby_cities': ['dallas', 'plano', 'richardson', 'irving', 'frisco'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'prosper': {
+        'local_overview': 'Prosper’s rapid expansion along US-380, Preston Road, and the Dallas North Tollway brings together new medical offices, private academies, retail centers, and active master-planned residential subdivisions. HWB serves both completed Prosper facilities and active builder communities.',
+        'local_challenges': [
+            'Active Subdivision Transit-Line Sweeping: 3-Step Neighborhood Cleanup crews clear builder trash, lumber scraps, and mud from streets and gutters so developments pass City Inspection.',
+            'New Medical & Childcare Opening Readiness: 3-Phase interior final cleans transition smoothly into ongoing nightly janitorial once tenants open their doors.',
+            'Dust-Heavy Growth Corridor Maintenance: Extra entry-mat extraction and hard-floor neutral mopping counter clay soil and dust tracked in from nearby US-380 construction.',
+        ],
+        'nearby_cities': ['celina', 'frisco', 'mckinney', 'denton', 'allen'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'celina': {
+        'local_overview': 'Celina is among the fastest-growing residential and commercial corridors in North Texas along Preston Road, FM-428, and the Dallas North Tollway extension. HWB supports homebuilders with active subdivision cleanup while providing dependable nightly cleaning for Celina’s schools, churches, clinics, and offices.',
+        'local_challenges': [
+            'Builder Lot & Street Compliance for City Inspectors: Scheduled patrols clear blown packaging, concrete washout grit, and mud from active subdivision streets and sidewalks.',
+            '3-Phase New-Build Final Detailing: Trained crews handle rough debris removal, window and fixture detailing, and final walkthrough touch-ups before handover.',
+            'Reliable Collin County Nightly Supervision: Celina offices, daycares, and clinics receive the same supervised quality checks and lock-up standards as core DFW metros.',
+        ],
+        'nearby_cities': ['prosper', 'mckinney', 'frisco', 'denton', 'allen'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'denton': {
+        'local_overview': 'Denton combines major logistics and manufacturing facilities around Denton Enterprise Airport and the I-35E/I-35W merge with Rayzor Ranch commercial suites, medical centers, and expanding residential developments. HWB supports both industrial floor programs and daily commercial janitorial across Denton County.',
+        'local_challenges': [
+            'Airport & I-35 Industrial Concrete Scrubbing: Heavy-duty scrubber-sweepers clear forklift marks, warehouse dust, and dock debris while respecting active plant traffic lanes.',
+            'Medical & Educational Facility Cross-Contamination Control: 4-color microfiber separation and HEPA vacuums keep Denton clinics and schools clean without harsh residue.',
+            'Subdivision & Commercial Construction Turnarounds: Combined exterior street cleanup and 3-phase interior final cleans help Denton builders stay on schedule.',
+        ],
+        'nearby_cities': ['frisco', 'prosper', 'celina', 'southlake', 'fort-worth'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'rockwall': {
+        'local_overview': 'Rockwall serves the growing I-30 East commercial corridor, including Rockwall Technology Park, Ridge Road and SH-205 medical plazas, local schools, and lakeside residential developments. HWB provides insured nightly janitorial, floor care, and construction cleanup across Rockwall County.',
+        'local_challenges': [
+            'Technology Park & Industrial Office Upkeep: Coordinated warehouse floor care and office restroom/breakroom sanitization under one written scope.',
+            'Medical & Dental Suite Precision Along SH-205: Vetted evening teams follow strict exam-room checklists, clean waiting glass, and verified suite lock-up.',
+            'New Build & Subdivision Cleanup Readiness: Safety-trained crews keep active construction lanes clear and deliver turnkey 3-phase final cleans.',
+        ],
+        'nearby_cities': ['dallas', 'richardson', 'plano', 'allen', 'mckinney'],
+        'primary_ref_key': 'urban_bluff_dallas',
+        'secondary_ref_key': 'ntx_dealz_arlington',
+    },
+    'southlake': {
+        'local_overview': 'Southlake’s Town Square, SH-114 corporate corridors, and Southlake Boulevard medical and wealth-management suites demand high-finish detailing and discreet, background-checked personnel. HWB delivers executive janitorial, natural stone care, and luxury retail final cleans in 76092.',
+        'local_challenges': [
+            'Natural Stone, Marble & High-Gloss Tile Care: Neutral pH solutions and scheduled polishing protect expensive lobby stone and showroom tile from etching or hazy film.',
+            'Discreet Executive & Medical Suite Standards: Uniformed, vetted technicians protect confidential desk areas while keeping glass, kitchens, and restrooms spotless.',
+            'Retail & Medical Finish-Out Final Detailing: Careful fixture, millwork, and glass cleaning prepares new Southlake spaces for opening day without scratches.',
+        ],
+        'nearby_cities': ['irving', 'fort-worth', 'arlington', 'denton', 'grand-prairie'],
+        'primary_ref_key': 'ntx_dealz_arlington',
+        'secondary_ref_key': 'urban_bluff_dallas',
+    },
+    'grand-prairie': {
+        'local_overview': 'Grand Prairie sits at the center of the Great Southwest Industrial District and the SH-161 logistics corridor, supporting massive 3PL distribution centers, light manufacturing plants, and I-20 commercial offices. HWB delivers heavy-duty industrial scrubbing, shift janitorial, and construction final cleans across 75050–75054.',
+        'local_challenges': [
+            'High-Bay 3PL Concrete Floor Maintenance: Ride-on auto-scrubbers remove tire marks, pallet dust, and hydraulic spots to protect forklift tires and keep inspection aisles bright.',
+            '24/7 Shift Breakroom & Restroom Sanitation: Flexible multi-shift schedules keep employee locker rooms, restrooms, and lunch areas clean between shift changes.',
+            'Tilt-Wall Warehouse Final Cleans: Safety-trained crews clear construction dust from offices, glass, and floor slabs prior to tenant rack installation.',
+        ],
+        'nearby_cities': ['arlington', 'irving', 'dallas', 'fort-worth', 'mansfield'],
+        'primary_ref_key': 'ntx_dealz_arlington',
+        'secondary_ref_key': 'urban_bluff_dallas',
+    },
+    'mansfield': {
+        'local_overview': 'Mansfield’s fast-growing US-287 and SH-360 corridors combine medical plazas, private schools and daycares, Heritage Parkway industrial parks, and expanding master-planned neighborhoods. HWB supports Mansfield commercial buildings and homebuilders with reliable supervised crews.',
+        'local_challenges': [
+            'Medical, School & Daycare Daily Sanitization: 4-color microfiber separation and non-sticky floor care keep clinics and classrooms spotless before morning opening.',
+            'South Mansfield Builder Street & Lot Sweeping: 3-Step Neighborhood Cleanup keeps curbs, gutters, and transit lines clear of debris for City Inspectors.',
+            'Industrial Park & Commercial Build-Out Support: Auto-scrubber concrete cleaning and 3-phase interior final cleans keep Mansfield properties inspection-ready.',
+        ],
+        'nearby_cities': ['arlington', 'grand-prairie', 'fort-worth', 'waxahachie', 'dallas'],
+        'primary_ref_key': 'ntx_dealz_arlington',
+        'secondary_ref_key': 'urban_bluff_dallas',
+    },
+    'waxahachie': {
+        'local_overview': 'Waxahachie anchors Ellis County’s growing I-35E and US-287 manufacturing, distribution, municipal, and medical corridors. HWB delivers dependable scheduled janitorial, industrial floor scrubbing, VCT floor waxing, and post-construction cleanup throughout Waxahachie.',
+        'local_challenges': [
+            'I-35E & US-287 Plant Restroom & Floor Care: Machine concrete scrubbing and high-traffic breakroom sanitization tailored to manufacturing and distribution schedules.',
+            'Commercial Office & Clinic Consistency: Background-checked crews follow custom room-by-room checklists for banks, clinics, schools, and local offices.',
+            'VCT Floor Refinishing & New-Build Final Cleans: Scheduled strip-and-wax maintenance and 3-phase construction cleans extend surface life and ensure clean handovers.',
+        ],
+        'nearby_cities': ['mansfield', 'arlington', 'grand-prairie', 'dallas', 'fort-worth'],
+        'primary_ref_key': 'ntx_dealz_arlington',
+        'secondary_ref_key': 'urban_bluff_dallas',
+    },
+}
+
 FACILITIES_DATA = {
     'daycare-childcare': {
         'slug': 'daycare-childcare',
@@ -483,7 +706,7 @@ FACILITIES_DATA = {
             'Cleaning From the Parent & Director Perspective (Fingerprint-free entry glass, fresh-smelling toddler restrooms, clean cubbies & spotless infant floors at 6:30 AM)',
             'No Sticky Floors — Proper Chemical Dilution & Clean Microfiber Pads So Classroom Floors Feel Smooth, Dry & Residue-Free',
             'Correct Chemical Usage & 4-Color Microfiber System (Red for toilets, Yellow for sinks, Green for food areas, Blue for classrooms & toys)',
-            'Strict Facility Security & Lock-Up Protocol (Background-checked crews who never prop doors open, check every door/window & arm the building alarm)',
+            'Strict Facility Security & Lock-Up Rules (Background-checked crews who never prop doors open, check every door/window & arm the building alarm)',
             'Custom Scope of Work Built Around Each Center (Tailored to infant rooms, nap areas, playground restrooms & weekly schedules)'
         ],
         'faqs': [
@@ -1805,6 +2028,28 @@ def location_page(city):
         abort(404)
     static_dir = current_app.static_folder
     data = SEOMediaEngine.enrich_location_media(city_lower, raw_data, static_dir)
+    city_ops = CITY_LOCAL_OPERATIONS.get(city_lower)
+    if city_ops:
+        data['local_overview'] = city_ops['local_overview']
+        data['local_challenges'] = city_ops['local_challenges']
+        data['verified_primary_ref'] = VERIFIED_DFW_REFERENCES[city_ops['primary_ref_key']]
+        data['verified_secondary_ref'] = VERIFIED_DFW_REFERENCES[city_ops['secondary_ref_key']]
+        data['nearby_city_cards'] = [
+            {
+                'slug': nslug,
+                'name': LOCATIONS_DATA[nslug]['name'],
+                'county': LOCATIONS_DATA[nslug].get('county', 'North Texas'),
+            }
+            for nslug in city_ops.get('nearby_cities', [])
+            if nslug in LOCATIONS_DATA
+        ]
+    else:
+        data['verified_primary_ref'] = VERIFIED_DFW_REFERENCES['urban_bluff_dallas']
+        data['verified_secondary_ref'] = VERIFIED_DFW_REFERENCES['ntx_dealz_arlington']
+        data['nearby_city_cards'] = [
+            {'slug': s, 'name': LOCATIONS_DATA[s]['name'], 'county': LOCATIONS_DATA[s].get('county', 'North Texas')}
+            for s in ('dallas', 'plano', 'frisco', 'fort-worth', 'arlington')
+        ]
     enriched_facilities = [
         SEOMediaEngine.enrich_facility_media(f, static_dir)
         for f in FACILITIES_DATA.values()

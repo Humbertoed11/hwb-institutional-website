@@ -9488,6 +9488,67 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         self.assertNotEqual(_first_h1("/capability-statement"), _first_h1("/prequal"))
         self.assertNotEqual(_first_h1("/services/construction"), _first_h1("/facilities/construction-subdivisions"))
 
+    def test_69_bug204_local_city_hub_depth_and_verified_proof_gate(self):
+        """
+        BUG-204 Track 2 Local City Hub Proof & Authority Enrichment Gate:
+        1. All 18 DFW city hubs render unique city-specific local_overview + 3 local operational planning cards
+        2. All 18 city hubs and homepage display verified commercial references (Urban Bluff Industrial & NTX Dealz)
+        3. All 18 city hubs render >= 3 valid nearby-city internal links (/locations/<neighbor>)
+        4. Zero stale 'headquarters is located in McKinney' or 'ISO 9001:2026' public copy leaks
+        5. Zero active recurring client names (Ludowici) or private reference contacts exposed publicly
+        """
+        from blueprints.public import LOCATIONS_DATA
+
+        seen_overviews = set()
+        for slug, cfg in LOCATIONS_DATA.items():
+            resp = self.client.get(f"/locations/{slug}")
+            self.assertEqual(resp.status_code, 200, f"/locations/{slug} must return 200")
+            html = resp.get_data(as_text=True)
+
+            # Local overview & operational planning section
+            self.assertIn(f"How HWB Plans &amp; Runs Commercial Cleaning in {cfg['name']}, TX", html, slug)
+            self.assertIn("Long-Term Commercial References &amp; Track Record", html, slug)
+            self.assertIn("Urban Bluff Industrial", html, slug)
+            self.assertIn("NTX Dealz", html, slug)
+            self.assertIn(f"Nearby North Texas Cities Covered Alongside {cfg['name']}", html, slug)
+
+            # Nearby city cross-links (>=3 valid city links)
+            neighbor_links = [
+                other for other in LOCATIONS_DATA
+                if other != slug and f'href="/locations/{other}"' in html
+            ]
+            self.assertGreaterEqual(len(neighbor_links), 3, f"/locations/{slug} needs >=3 nearby city links")
+
+            # Clean copy & zero stale HQ / ISO jargon / competitor-target or private contact leaks
+            self.assertNotIn("headquarters is located in McKinney", html, slug)
+            self.assertNotIn("HWB headquarters in neighboring McKinney", html, slug)
+            self.assertNotIn("ISO 9001:2026", html, slug)
+            self.assertNotIn("Ludowici", html, slug)
+            self.assertNotIn("cindy.walker@ludowici.com", html, slug)
+            self.assertNotIn("214-543-7058", html, slug)
+            self.assertNotIn("jnix@urbanbluff.com", html, slug)
+            self.assertNotIn("214-808-7138", html, slug)
+            self.assertNotIn("Jason Nix", html, slug)
+            self.assertNotIn("972-207-7410", html, slug)
+
+            # Unique local overview text per city
+            from blueprints.public import CITY_LOCAL_OPERATIONS
+            ov = CITY_LOCAL_OPERATIONS[slug]["local_overview"]
+            self.assertNotIn(ov, seen_overviews, f"Duplicate local_overview detected for {slug}")
+            seen_overviews.add(ov)
+            self.assertEqual(len(CITY_LOCAL_OPERATIONS[slug]["local_challenges"]), 3, slug)
+
+        # Homepage verified client reference section
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="verified-references"', home_html)
+        self.assertIn("Urban Bluff Industrial", home_html)
+        self.assertIn("NTX Dealz", home_html)
+        self.assertNotIn("Ludowici", home_html)
+        self.assertNotIn("jnix@urbanbluff.com", home_html)
+        self.assertNotIn("214-808-7138", home_html)
+        self.assertNotIn("Jason Nix", home_html)
+        self.assertNotIn("972-207-7410", home_html)
+
 
 if __name__ == "__main__":
     unittest.main()

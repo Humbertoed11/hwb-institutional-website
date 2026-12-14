@@ -844,7 +844,7 @@
                     document.getElementById('quiz-lock-icon').style.color = 'var(--emerald)';
                 } else {
                     document.getElementById('quiz-fail-box').style.display = 'block';
-                    document.getElementById('fail-msg-text').innerText = `You scored ${result.score}% (${result.correct_count} of ${result.total_questions} correct). An 80% passing grade is mandatory for OSHA & ISO 9001 compliance.`;
+                    document.getElementById('fail-msg-text').innerText = `You scored ${result.score}% (${result.correct_count} of ${result.total_questions} correct). An 80% passing grade is required for OSHA and HWB safety certification.`;
                 }
             } catch (err) {
                 if (document.getElementById('fail-msg-text') && document.getElementById('quiz-fail-box')) {

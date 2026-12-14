@@ -147,8 +147,32 @@
 </section>
 
 <!-- Location Core Services Info -->
-<section class="section-white" style="padding: 6rem 0;">
+<section class="section-white" style="padding: 5rem 0 6rem;">
     <div class="content-wrapper">
+        {% if data.get('local_overview') %}
+        <!-- Substantive Local Operations & Proactive Site Planning (BUG-204) -->
+        <div style="background: #f8fafc; border: 1px solid var(--slate-200); border-radius: 14px; padding: 2.25rem; margin-bottom: 4.5rem;">
+            <span style="display: inline-block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 999px; padding: 0.28rem 0.85rem; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;">Local Field Operations &bull; {{ data.get('county', 'North Texas') }}</span>
+            <h2 style="font-size: 1.85rem; font-weight: 900; color: var(--slate-900); margin-top: 0.75rem; margin-bottom: 0.9rem;">How HWB Plans &amp; Runs Commercial Cleaning in {{ data.name }}, TX</h2>
+            <p style="font-size: 1.05rem; color: var(--slate-700); line-height: 1.7; margin-bottom: 1.75rem; max-width: 960px;">{{ data.local_overview }}</p>
+            {% if data.get('local_challenges') %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.15rem;">
+                {% for item in data.get('local_challenges', []) %}
+                {% set parts = item.split(':', 1) %}
+                <div style="background: #ffffff; border: 1px solid var(--slate-200); border-left: 4px solid #2563eb; border-radius: 10px; padding: 1.25rem;">
+                    {% if parts | length == 2 %}
+                    <h3 style="font-size: 0.98rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.45rem 0;">{{ parts[0] }}</h3>
+                    <p style="font-size: 0.9rem; color: var(--slate-600); line-height: 1.6; margin: 0;">{{ parts[1].strip() }}</p>
+                    {% else %}
+                    <p style="font-size: 0.9rem; color: var(--slate-600); line-height: 1.6; margin: 0;">{{ item }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
         <div class="section-header" style="margin-bottom: 4rem; text-align: center;">
             <h2 style="font-size: 2.25rem; font-weight: 900; color: var(--slate-900);">Specialized Cleaning in {{ data.name }}</h2>
             <p style="font-size: 1.1rem; color: var(--slate-500); margin-top: 1rem;">Standardized cleaning operations for every business sector in {{ data.name }}.</p>
@@ -199,7 +223,7 @@
         <!-- 8 Dedicated Facility Verticals Served in This City -->
         <div style="margin-top: 4.5rem;">
             <div style="text-align: center; margin-bottom: 2.25rem;">
-                <span style="display: inline-block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 999px; padding: 0.3rem 0.9rem; font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;">Specialized Facility Protocols</span>
+                <span style="display: inline-block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 999px; padding: 0.3rem 0.9rem; font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;">Specialized Facility Standards</span>
                 <h2 style="font-size: 1.9rem; font-weight: 900; color: var(--slate-900); margin-top: 0.65rem;">Facilities Cleaned in {{ data.name }}, TX</h2>
                 <p style="font-size: 1.02rem; color: var(--slate-500); margin-top: 0.5rem;">Select a facility type to view cleaning standards, checklists, and the custom walkthrough process.</p>
             </div>
@@ -247,8 +271,57 @@
             </div>
         </div>
 
+        {% if data.get('verified_primary_ref') %}
+        <!-- Verified North Texas Client References & Credentials (BUG-204) -->
+        <div style="margin-top: 4.5rem; background: #0f172a; color: #f8fafc; border-radius: 14px; padding: 2.5rem;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.75rem;">
+                <div>
+                    <span style="display: inline-block; background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.35); border-radius: 999px; padding: 0.28rem 0.85rem; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;">Verified North Texas Proof</span>
+                    <h2 style="font-size: 1.8rem; font-weight: 900; color: #ffffff; margin: 0.65rem 0 0 0;">Long-Term Commercial References &amp; Track Record</h2>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                    <a href="{{ url_for('public.trust_center') }}" style="display: inline-flex; align-items: center; height: 36px; padding: 0 1rem; border-radius: 6px; background: rgba(255,255,255,0.1); color: #ffffff; border: 1px solid rgba(255,255,255,0.25); font-size: 0.85rem; font-weight: 700; text-decoration: none;">Trust Center</a>
+                    <a href="{{ url_for('public.capability_statement') }}" style="display: inline-flex; align-items: center; height: 36px; padding: 0 1rem; border-radius: 6px; background: #2563eb; color: #ffffff; font-size: 0.85rem; font-weight: 700; text-decoration: none;">2026 Capability Statement</a>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+                {% for ref in [data.verified_primary_ref, data.get('verified_secondary_ref')] if ref %}
+                <div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 1.4rem;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem;">
+                        <strong style="font-size: 1.02rem; color: #ffffff;">{{ ref.client }} &mdash; {{ ref.location }}</strong>
+                        <span style="font-size: 0.75rem; font-weight: 800; color: #93c5fd; background: rgba(59,130,246,0.18); padding: 0.18rem 0.6rem; border-radius: 999px;">{{ ref.tenure }}</span>
+                    </div>
+                    <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0 0 0.75rem 0; font-weight: 600;">Scope: {{ ref.scope }}</p>
+                    <blockquote style="margin: 0 0 0.75rem 0; padding-left: 0.9rem; border-left: 3px solid #3b82f6; font-size: 0.94rem; color: #f1f5f9; line-height: 1.6; font-style: italic;">&ldquo;{{ ref.quote }}&rdquo;</blockquote>
+                    <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">{{ ref.attribution }}</div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+                <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">Est. Jan 2018</div>
+                    <div style="font-size: 0.8rem; color: #cbd5e1;">Serving Dallas-Fort Worth</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">656,785+ Sq. Ft.</div>
+                    <div style="font-size: 0.8rem; color: #cbd5e1;">Commercial Facilities Maintained</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">0.00 TRIR Safety</div>
+                    <div style="font-size: 0.8rem; color: #cbd5e1;">In-House Safety Department</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #ffffff;">SAM.gov Active</div>
+                    <div style="font-size: 0.8rem; color: #cbd5e1;">UEI WLKCCBGQ9389 &bull; CAGE 880P5</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
         {% if data.get('corridors') or data.get('zip_codes') %}
-        <div style="margin-top: 4rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; background: #f8fafc; border: 1px solid var(--slate-200); border-radius: 12px; padding: 2rem;">
+        <div style="margin-top: 3.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; background: #f8fafc; border: 1px solid var(--slate-200); border-radius: 12px; padding: 2rem;">
             <div>
                 <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--slate-900); margin-bottom: 0.75rem;">Commercial Districts &amp; Corridors Served in {{ data.name }}</h3>
                 <ul style="margin: 0; padding-left: 1.25rem; color: var(--slate-600); line-height: 1.75; font-weight: 500;">
@@ -259,12 +332,27 @@
             </div>
             <div>
                 <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--slate-900); margin-bottom: 0.75rem;">{{ data.name }} ({{ data.get('county', 'North Texas') }}) Coverage &amp; ZIP Codes</h3>
-                <p style="color: var(--slate-600); line-height: 1.65; margin-bottom: 1rem;">Serving {{ data.name }} and surrounding North Texas commercial corridors with background-checked crews, local field supervisors, and full Commercial General Liability and Workers' Compensation coverage.</p>
+                <p style="color: var(--slate-600); line-height: 1.65; margin-bottom: 1rem;">Serving {{ data.name }} and surrounding North Texas commercial corridors with background-checked crews, local field supervisors, and full Commercial General Liability and Workers' Compensation coverage (property-specific COI issued upon request).</p>
                 <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
                     {% for zc in data.get('zip_codes', []) %}
                     <span style="background: #ffffff; border: 1px solid var(--slate-300); border-radius: 6px; padding: 0.25rem 0.65rem; font-size: 0.82rem; font-weight: 700; color: var(--slate-800);">{{ data.name }} {{ zc }}</span>
                     {% endfor %}
                 </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if data.get('nearby_city_cards') %}
+        <!-- Regional North Texas Service Mesh (BUG-204) -->
+        <div style="margin-top: 2.5rem; background: #ffffff; border: 1px solid var(--slate-200); border-radius: 12px; padding: 1.5rem 2rem;">
+            <h3 style="font-size: 1.08rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.85rem 0;">Nearby North Texas Cities Covered Alongside {{ data.name }}</h3>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.65rem;">
+                {% for nb in data.get('nearby_city_cards', []) %}
+                <a href="{{ url_for('location_page', city=nb.slug) }}" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.95rem; border-radius: 8px; background: #f8fafc; border: 1px solid var(--slate-200); color: var(--slate-800); font-size: 0.88rem; font-weight: 700; text-decoration: none;">
+                    <span>{{ nb.name }}, TX</span>
+                    <span style="font-size: 0.76rem; font-weight: 600; color: var(--slate-500);">({{ nb.county }})</span>
+                </a>
+                {% endfor %}
             </div>
         </div>
         {% endif %}
