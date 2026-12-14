@@ -54,7 +54,7 @@ PUBLIC_ROUTES_TO_CRAWL = [
     "/work-with-us",
     "/careers",
     "/get-quote",
-    "/capability",
+    "/capability-statement",
 ]
 
 def run_soc2_leakage_audit(test_app=None) -> Dict[str, Any]:

@@ -6,13 +6,37 @@
  "@context": "https://schema.org",
  "@graph": [
  {
- "@type": ["LocalBusiness", "ProfessionalService"],
+ "@type": ["LocalBusiness", "Organization"],
+ "@id": "https://www.hwbcleaning.com/#localbusiness",
+ "additionalType": "https://en.wikipedia.org/wiki/Commercial_cleaning",
  "name": "HWB Cleaning Services LLC",
- "image": "https://www.hwbcleaning.com/static/logo_standard.png",
- "@id": "https://www.hwbcleaning.com",
+ "legalName": "HWB Cleaning Services LLC",
+ "logo": {
+   "@type": "ImageObject",
+   "url": "https://www.hwbcleaning.com/static/logo_standard.png",
+   "width": 540,
+   "height": 212
+ },
+ "image": [
+   "https://www.hwbcleaning.com/static/img/hero_lobby.webp",
+   "https://www.hwbcleaning.com/static/img/hwb_core_team_v2.webp"
+ ],
  "url": "https://www.hwbcleaning.com",
  "telephone": "+1-214-586-0257",
+ "email": "sales@hwbcleaning.com",
  "priceRange": "$$",
+ "contactPoint": {
+   "@type": "ContactPoint",
+   "telephone": "+1-214-586-0257",
+   "email": "sales@hwbcleaning.com",
+   "contactType": "sales",
+   "areaServed": "US-TX",
+   "availableLanguage": ["English", "Spanish"]
+ },
+ "identifier": [
+   {"@type": "PropertyValue", "name": "SAM.gov UEI", "value": "WLKCCBGQ9389"},
+   {"@type": "PropertyValue", "name": "CAGE Code", "value": "880P5"}
+ ],
  "address": {
  "@type": "PostalAddress",
  "postOfficeBoxNumber": "38465",
@@ -21,25 +45,30 @@
  "postalCode": "75238",
  "addressCountry": "US"
  },
+ "geo": {
+   "@type": "GeoCoordinates",
+   "latitude": 32.8998,
+   "longitude": -96.7166
+ },
  "areaServed": [
- "Dallas",
- "Plano",
- "Frisco",
- "McKinney",
- "Prosper",
- "Celina",
- "Allen",
- "Richardson",
- "Addison",
- "Irving",
- "Denton",
- "Rockwall",
- "Southlake",
- "Fort Worth",
- "Arlington",
- "Grand Prairie",
- "Mansfield",
- "Waxahachie"
+   {"@type": "City", "name": "Dallas", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Plano", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Frisco", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "McKinney", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Prosper", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Celina", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Allen", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Richardson", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Addison", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Irving", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Denton", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Rockwall", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Southlake", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Fort Worth", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Arlington", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Grand Prairie", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Mansfield", "containedInPlace": {"@type": "State", "name": "Texas"}},
+   {"@type": "City", "name": "Waxahachie", "containedInPlace": {"@type": "State", "name": "Texas"}}
  ],
  "openingHoursSpecification": {
  "@type": "OpeningHoursSpecification",
@@ -96,7 +125,14 @@
  {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "3-Step Subdivision & 3-Phase Post-Construction Cleanup", "url": "https://www.hwbcleaning.com/facilities/construction-subdivisions", "image": "https://www.hwbcleaning.com/static/img/hero_facility_construction.webp"}}
  ]
  }
- }
+ }{% if request.path == '/' %},
+ {
+ "@type": "WebSite",
+ "@id": "https://www.hwbcleaning.com/#website",
+ "url": "https://www.hwbcleaning.com/",
+ "name": "HWB Cleaning Services LLC",
+ "publisher": {"@id": "https://www.hwbcleaning.com/#localbusiness"}
+ }{% endif %}
  ]
  }
  </script>
@@ -353,7 +389,7 @@
                 <!-- Column 1: Brand & Formula -->
                 <div class="footer-brand">
                     <a href="/">
-                        <img src="{{ url_for('static', filename='logo_standard.png') }}" alt="HWB Cleaning Services LLC" class="footer-logo-large">
+                        <img src="{{ url_for('static', filename='logo_standard.png') }}" alt="HWB Cleaning Services LLC" width="180" height="71" class="footer-logo-large">
                     </a>
                     <p class="footer-formula">Proper Training + The Right Tools + Respect for the Facility = The SigmaQuality Clean</p>
                     <div class="social-links">
@@ -365,7 +401,7 @@
 
                 <!-- Column 2: Core Services -->
                 <div class="footer-column">
-                    <h4>Core Services</h4>
+                    <div class="footer-heading">Core Services</div>
                     <ul class="footer-links">
                         <li><a href="{{ url_for('services_janitorial') }}">Janitorial Services</a></li>
                         <li><a href="{{ url_for('services_commercial') }}">Commercial Cleaning</a></li>
@@ -376,7 +412,7 @@
 
                 <!-- Column 3: Company -->
                 <div class="footer-column">
-                    <h4>Company</h4>
+                    <div class="footer-heading">Company</div>
                     <ul class="footer-links">
                         <li><a href="{{ url_for('about') }}">About HWB</a></li>
                         <li><a href="{{ url_for('public.trust_center') }}">Trust Center &amp; Institutional</a></li>
@@ -395,7 +431,7 @@
 
                 <!-- Column 4: Service Areas (All 18 North Texas Hubs) -->
                 <div class="footer-column">
-                    <h4>Service Areas</h4>
+                    <div class="footer-heading">Service Areas</div>
                     <ul class="footer-links" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem;">
                         <li><a href="{{ url_for('location_page', city='dallas') }}">Dallas</a></li>
                         <li><a href="{{ url_for('location_page', city='plano') }}">Plano</a></li>
@@ -420,7 +456,7 @@
 
                 <!-- Column 5: Contact -->
                 <div class="footer-column">
-                    <h4>Contact</h4>
+                    <div class="footer-heading">Contact</div>
                     <div class="footer-contact-info">
                         P.O. Box 38465<br>
                         Dallas, TX 75238<br>

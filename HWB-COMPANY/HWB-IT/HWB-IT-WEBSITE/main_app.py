@@ -9,8 +9,14 @@ import json
 import time
 import hashlib
 import datetime
+import mimetypes
 import threading
 from typing import Optional
+
+# BUG-203 (P0): Explicitly register modern web MIME types absent in python:3.12-slim
+mimetypes.add_type('image/webp', '.webp')
+mimetypes.add_type('font/woff2', '.woff2')
+mimetypes.add_type('image/svg+xml', '.svg')
 from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, jsonify, flash, abort, session
 from flask_compress import Compress
@@ -315,8 +321,11 @@ def apply_application_security_headers(response):
             response.headers['Referrer-Policy'] = 'no-referrer'
             response.headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
 
-    # Global RFC 8288 AI Discovery Link Header & X-Robots-Tag for Public HTML Pages
-    if not request.path.startswith(('/admin', '/api', '/auth', '/sales-desk', '/login', '/logout', '/onboard', '/portal', '/reset-password', '/static/')):
+    # Global RFC 8288 AI Discovery Link Header & X-Robots-Tag for Public 200 OK Pages Only (BUG-203)
+    if (
+        response.status_code == 200
+        and not request.path.startswith(('/admin', '/api', '/auth', '/sales-desk', '/login', '/logout', '/onboard', '/portal', '/reset-password', '/static/'))
+    ):
         canon_url = f"https://www.hwbcleaning.com{request.path}"
         response.headers.setdefault(
             'Link',
@@ -584,6 +593,26 @@ with app.app_context():
             print(f"[BOOT] Single-execution boot lock held by primary process; worker PID {os.getpid()} skipping duplicate boot threads (0ms).", flush=True)
     except Exception as e:
         print(f"[BOOT] Startup Handshake Warning: {e}", flush=True)
+
+# --- BUG-203: Public Trailing-Slash 301 Canonical Normalizer ---
+@app.before_request
+def normalize_public_trailing_slash():
+    """Redirects public GET/HEAD URLs ending with a trailing slash (e.g. /services/commercial/) via 301."""
+    if request.method not in ('GET', 'HEAD'):
+        return None
+    path = request.path or ''
+    if len(path) <= 1 or not path.endswith('/'):
+        return None
+    excluded_prefixes = ('/admin/', '/api/', '/portal/', '/onboard/', '/static/', '/manual/', '/reset-password/')
+    if path.startswith(excluded_prefixes):
+        return None
+    clean_path = path.rstrip('/')
+    if not clean_path:
+        return None
+    qs = request.query_string.decode('utf-8', errors='ignore') if request.query_string else ''
+    target = f"{clean_path}?{qs}" if qs else clean_path
+    return redirect(target, code=301)
+
 
 # --- Enterprise RBAC Request Gatekeeper (Poka-Yoke Fail-Safe Defaults) ---
 @app.before_request

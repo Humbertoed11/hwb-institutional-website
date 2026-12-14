@@ -19,56 +19,80 @@ User-agent: OAI-SearchBot
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: ChatGPT-User
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: GPTBot
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: Google-Extended
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: Applebot-Extended
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 User-agent: bingbot
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password/
 Disallow: /portal/
 Disallow: /onboard/
+Disallow: /api/
 
 Sitemap: https://www.hwbcleaning.com/sitemap.xml

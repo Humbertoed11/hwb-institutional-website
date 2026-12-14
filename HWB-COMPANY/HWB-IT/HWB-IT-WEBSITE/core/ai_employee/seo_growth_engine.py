@@ -494,7 +494,7 @@ class LauriTellsSearchGrowthEmployee:
                                 "role": self.ROLE_TITLE,
                                 "city_hubs_monitored": 18,
                                 "facility_hubs_monitored": 8,
-                                "sitemap_urls_monitored": 47,
+                                "sitemap_urls_monitored": 46,
                             }
                         ),
                     ),
@@ -1686,7 +1686,7 @@ class LauriTellsSearchGrowthEmployee:
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             sitemap_count = len(root.findall("sm:url", ns))
         except Exception:
-            sitemap_count = 47
+            sitemap_count = 46
 
         # Verify City Hub & Facility Hub title & meta description compliance deterministically
         city_hubs_count = len(LOCATIONS_DATA)

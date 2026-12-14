@@ -2279,7 +2279,8 @@ nav a:hover {
     padding-left: 1.5rem;
 }
 
-.footer-column h4 {
+.footer-column h4,
+.footer-column .footer-heading {
     color: white;
     font-size: 0.8rem;
     text-transform: uppercase;

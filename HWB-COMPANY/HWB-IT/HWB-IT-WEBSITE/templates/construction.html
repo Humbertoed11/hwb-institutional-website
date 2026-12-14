@@ -57,17 +57,33 @@
      },
      {
        "@type": "Service",
-       "name": "3-Step Subdivision & 3-Phase Post-Construction Cleanup",
+       "@id": "https://www.hwbcleaning.com/services/construction#service",
+       "url": "https://www.hwbcleaning.com/services/construction",
+       "name": "Commercial Post-Construction Final Clean & Subdivision Cleanup",
        "serviceType": "Post-Construction Cleaning",
+       "audience": {"@type": "BusinessAudience", "audienceType": "General Contractors, Builders & Commercial Developers"},
        "image": {
          "@id": "https://www.hwbcleaning.com/services/construction#primaryimage"
        },
        "provider": {
          "@type": "LocalBusiness",
          "name": "HWB Cleaning Services LLC",
-         "@id": "https://www.hwbcleaning.com"
+         "@id": "https://www.hwbcleaning.com/#localbusiness"
        },
-       "areaServed": ["Dallas", "Plano", "Frisco", "McKinney", "Prosper", "Celina", "Allen", "Richardson", "Addison", "Irving", "Denton", "Rockwall", "Southlake", "Fort Worth", "Arlington", "Grand Prairie", "Mansfield", "Waxahachie"],
+       "areaServed": [
+         {"@type": "City", "name": "Dallas", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Plano", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Frisco", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "McKinney", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Fort Worth", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Arlington", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Irving", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Allen", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Addison", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Rockwall", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Mansfield", "containedInPlace": {"@type": "State", "name": "Texas"}},
+         {"@type": "City", "name": "Grand Prairie", "containedInPlace": {"@type": "State", "name": "Texas"}}
+       ],
        "description": "Backed by an in-house Safety Department and PPE & PIT-trained crews, HWB provides Division 1 3-Step Subdivision Cleanup and Division 2 3-Phase Post-Construction Final Cleaning."
      },
      {
@@ -137,7 +153,7 @@
                  style="width: 100%; height: 100%; object-fit: cover;">
         </picture>
         <div class="content-wrapper" style="position: relative; z-index: 2; max-width: 1000px; margin: 0 auto; text-align: center;">
-            <h1>3-Step Neighborhood &amp; 3-Phase Post-Construction Cleanup in DFW</h1>
+            <h1>Commercial Post-Construction Final Clean &amp; Subdivision Cleanup in DFW</h1>
             <p class="subtitle">Complete construction site cleaning for residential neighborhood developers, homebuilders, and commercial General Contractors across Dallas, Plano, Frisco, McKinney, and Fort Worth—covering active neighborhood street sweeping, builder trash and debris removal, and 3-phase interior building final cleans.</p>
             <div class="hero-ctas">
                 <a href="{{ url_for('get_quote') }}" class="isc-btn isc-btn-primary" style="height: 52px; padding: 0 3.5rem; border-radius: 50px; font-weight: 800;">Start a quote <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i></a>

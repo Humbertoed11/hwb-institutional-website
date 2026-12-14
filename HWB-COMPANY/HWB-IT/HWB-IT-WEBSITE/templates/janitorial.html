@@ -48,7 +48,7 @@
        "creator": {
          "@type": "Organization",
          "name": "HWB Cleaning Services LLC",
-         "@id": "https://www.hwbcleaning.com"
+         "@id": "https://www.hwbcleaning.com/#localbusiness"
        },
        "copyrightNotice": "Copyright 2026 HWB Cleaning Services LLC. All Rights Reserved.",
        "license": "https://www.hwbcleaning.com/terms",
@@ -57,6 +57,8 @@
      },
      {
        "@type": "Service",
+       "@id": "https://www.hwbcleaning.com/services/janitorial#service",
+       "url": "https://www.hwbcleaning.com/services/janitorial",
        "name": "Daily Office Cleaning & Janitorial Services",
        "serviceType": "Commercial Janitorial Services",
        "image": {
@@ -65,9 +67,32 @@
        "provider": {
          "@type": "LocalBusiness",
          "name": "HWB Cleaning Services LLC",
-         "@id": "https://www.hwbcleaning.com"
+         "@id": "https://www.hwbcleaning.com/#localbusiness"
        },
-       "areaServed": ["Dallas", "Plano", "Frisco", "McKinney", "Prosper", "Celina", "Allen", "Richardson", "Addison", "Irving", "Denton", "Rockwall", "Southlake", "Fort Worth", "Arlington", "Grand Prairie", "Mansfield", "Waxahachie"],
+       "audience": {
+         "@type": "BusinessAudience",
+         "audienceType": "Commercial Property Managers, Office Managers, Daycares & Schools"
+       },
+       "areaServed": [
+         {"@type": "City", "name": "Dallas, TX"},
+         {"@type": "City", "name": "Plano, TX"},
+         {"@type": "City", "name": "Frisco, TX"},
+         {"@type": "City", "name": "McKinney, TX"},
+         {"@type": "City", "name": "Prosper, TX"},
+         {"@type": "City", "name": "Celina, TX"},
+         {"@type": "City", "name": "Allen, TX"},
+         {"@type": "City", "name": "Richardson, TX"},
+         {"@type": "City", "name": "Addison, TX"},
+         {"@type": "City", "name": "Irving, TX"},
+         {"@type": "City", "name": "Denton, TX"},
+         {"@type": "City", "name": "Rockwall, TX"},
+         {"@type": "City", "name": "Southlake, TX"},
+         {"@type": "City", "name": "Fort Worth, TX"},
+         {"@type": "City", "name": "Arlington, TX"},
+         {"@type": "City", "name": "Grand Prairie, TX"},
+         {"@type": "City", "name": "Mansfield, TX"},
+         {"@type": "City", "name": "Waxahachie, TX"}
+       ],
        "description": "Reliable daily office cleaning, restroom sanitization, daycare disinfection, and day porter services for commercial buildings across North Texas."
      },
      {

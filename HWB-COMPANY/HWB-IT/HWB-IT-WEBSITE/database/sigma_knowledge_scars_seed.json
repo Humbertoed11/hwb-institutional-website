@@ -2909,7 +2909,7 @@
       "Implemented HWB-QMS-11.14 v1.0.0 (Release v5.4.3): (1) Single-execution POSIX flock boot lock (/tmp/hwb_boot_init.lock) + Gunicorn --preload --max-requests 10000 --keep-alive 65; (2) 60s last-used socket trust in get_db() + public route RBAC bypass; (3) Lossless WebP conversion of all 35 images (16.4 MB -> 1.98 MB, -87.9%) + lazy loading + fetchpriority=high; (4) Immutable 1-year Cache-Control on /static/* and 60s s-maxage on public HTML; (5) Rack 14 Web Performance & Core Web Vitals Verification Suite.",
       "Mandate HWB-QMS-11.14 Part I: All Gunicorn deployments must use --preload with flock-guarded single-execution boot tasks, 60s pooled connection trust, WebP image assets, and immutable /static/* edge caching.",
       "2026-10-19T12:26:42.862975",
-      "2026-12-14T14:03:58.797692",
+      "2026-12-14T15:04:55.514694",
       "Verified 2026-10-19 (v5.4.3): Public route TTFB reduced by 98.7% (from 1,840ms-18,400ms to 1.88ms-3.27ms locally and 42ms-74ms over live TLS)."
     ],
     [
@@ -2922,7 +2922,7 @@
       "Implemented HWB-QMS-11.14 v1.1.0 (Release v5.4.4): (1) 300s TTL thread-safe cache with non-blocking background daemon refresh on all 10 self_healing_engine.py Racks and credential_sentinel.py; (2) Migration 043 creating 4 covering composite indexes (idx_global_activities_parent_lookup, idx_campaign_recipients_lead_lookup, idx_leads_assigned_rep_status, idx_employee_documents_employee_id) and replacing correlated subqueries with set-based LEFT JOIN LATERAL / CTE aggregations; (3) Active-View CQRS SQL isolation in blueprints/operations.py with 30s cached sidebar counts (_get_operations_sidebar_counts); (4) Server-side Jinja active_view DOM pruning in templates/backoffice_operations.html + static JS extraction to /static/js/backoffice_operations_core.js.",
       "Mandate HWB-QMS-11.14 Part II: Multi-tab backoffice controllers must enforce Active-View CQRS SQL isolation, 300s background-refreshed telemetry caches, covering composite indexes (zero correlated subqueries in loops), and server-side Jinja DOM pruning.",
       "2026-10-19T12:26:42.862975",
-      "2026-12-14T14:03:58.797692",
+      "2026-12-14T15:04:55.514694",
       "Verified 2026-10-19 (v5.4.4): Warm backoffice view switching reduced from 2,440ms-9,050ms to 4.38ms-28.01ms (98.9%-99.8% reduction); gzipped payload reduced to 40.8 KB-72.3 KB."
     ],
     [
@@ -2935,7 +2935,7 @@
       "Closed {% if active_view in [\"monitor\", \"dispatch\"] %} inside #view-monitor before its closing </div>, wrapped #modal-dispatch-create and #modal-dispatch-detail in a balanced conditional block outside #view-monitor, and added test_11_backoffice_modal_dom_isolation_and_lead_click in scripts/test_web_performance_rack_14.py.",
       "Every {% if active_view == ... %} pruning block inside a <div id=\"view-...\"> container must close before the container closing </div>, verified by automated HTMLParser DOM nesting checks across all views.",
       "2026-10-19T13:06:17.473383",
-      "2026-12-14T14:03:58.797692",
+      "2026-12-14T15:04:55.514694",
       "Verified 2026-10-19 (v5.4.4): Zero views or modals trapped inside hidden view-* containers across all 12 backoffice views; lead row click opens #modal-lead-command immediately."
     ],
     [
@@ -2948,7 +2948,7 @@
       "Anchored #col-mgr-menu, #col-mgr-menu-acc, and #col-mgr-menu-bids to left: 0 with .sigma-col-mgr-menu responsive fixed tablet viewport bounds (@media max-width: 1024px) and dynamic viewport clamping in SigmaGridEngine.toggleMenu; enabled vertical touch scrolling on .isc-modal (overflow-y: auto; -webkit-overflow-scrolling: touch;); switched toggleRowMenu to fixed viewport-clamped coordinates; unpinned sticky-2/sticky-3 on tablets <= 1024px; and added delay: 200, delayOnTouchOnly: true to SortableJS headers plus touch-tap support on Calls & Notes badges.",
       "All dropdowns and column popovers must anchor inside viewport bounds with responsive max-width: calc(100vw - 24px) and fixed viewport clamping on tablets (<= 1024px); modals must never use overflow: hidden without an internally scrollable flex child.",
       "2026-10-19T15:52:27.829748",
-      "2026-12-14T14:03:58.797692",
+      "2026-12-14T15:04:55.514694",
       "Verified 2026-10-19 (v5.4.4): Customize Lead/Client/Bid Columns forms, row menus, and modals render 100% inside tablet and desktop viewports."
     ],
     [
@@ -3026,7 +3026,7 @@
       "1. Added SystemSettings DDL to baseline schema_engine.py, ensure_subcontractor_onboarding_schema(conn), and Migration 049. 2. Hardened _get_subcontractor_onboarding_mode(cur) with CREATE TABLE IF NOT EXISTS \"SystemSettings\" and PostgreSQL SAVEPOINT sp_sys_settings so any query exception rolls back only the savepoint without aborting the outer onboarding transaction.",
       "All helper functions executing optional configuration queries inside an active PostgreSQL transaction must use a SAVEPOINT and idempotent table verification.",
       "2026-10-19T17:28:52.263718",
-      "2026-12-14T14:03:59.978385",
+      "2026-12-14T15:04:56.746887",
       "Verified 2026-10-20 (v5.4.9 / v5.5.0): Live /work-with-us?track=subcontractor and W-2 application submissions verified HTTP 200 on Azure Production."
     ],
     [
@@ -3039,7 +3039,7 @@
       "Engineered 5-Layer Enterprise Input Masking & Tamper-Evident Transaction Receipt Architecture (v5.5.0 / Migration 050): (1) Created universal /static/js/sigma_input_masks.js auto-injected via @app.after_request with adaptive Tax Classification mask switching (EIN XX-XXXXXXX vs SSN XXX-XX-XXXX), Phone ((###)-###-####), ZIP, 9-digit Routing, and State masks; (2) Added server-side clean_ein_or_ssn, clean_ssn, and clean_routing_number in core/services/sanitizer.py; (3) Built Tamper-Evident Transaction Receipt Cards (#onboarding-receipt-card and #w2-receipt-card) displaying Reference ID, Signer, Timestamp, Document Checklist, SHA-256 Signature Certificate, Print Receipt, and Update/Reopen toggle while hiding the form upon submission and revisit.",
       "All tax, phone, postal, and banking inputs must bind to SigmaInputMaskEngine and server-side sanitizers, and all self-service onboarding portals must transition from active form state to a locked Tamper-Evident Transaction Receipt Card upon submission.",
       "2026-10-20T20:25:41.831601",
-      "2026-12-14T14:03:59.978385",
+      "2026-12-14T15:04:56.746887",
       "Verified 2026-10-20 (v5.5.0): 20/20 automated checks in test_web_performance_rack_14.py passing across local and live production."
     ],
     [
@@ -3877,6 +3877,19 @@
     [
       299,
       "BUG-202: Live Browser QA Audit & Enterprise Subcontractor Module Upgrade (Option B — `/admin/operations?view=workforce&subtab=subcontractors`) — Fixed all `4` `P0` defects + `P1`/`P2` layout & UX gaps + `3` Enterprise Operations Upgrades with zero new DB tables: (1) `P0-1` guarded blank `coi_status`/`status`/`w9_status` in `PATCH /api/v1/workforce/subcontractors/<id>` and populated all `7` COI options in `#edit-sub-coi-status`; (2) `P0-2`/`P0-3` wrapped `Approve & Activate` (with explicit Certificate Holder warning) and row/modal `Send Onboarding Link` in `showDecision()` confirmation modals; (3) `P0-4` added `COI Expired - Hold Dispatch`, `Needs Assistance`, and `In Process` across filters, inline row selects, and edit modal; (4) Enterprise Upgrade 1 added 4-point compliance gate checklist + manual Certificate Holder verify toggle + inline PDF/image preview (`?inline=1`) + `POST .../request-correction` 1-click emailer with HWB's exact P.O. Box (`HWB Cleaning Services LLC, P.O. Box 38465, Dallas, TX 75238`); (5) Enterprise Upgrade 2 added `POST .../scan-bounces` (Outlook Graph 30-day `550` NDR scanner flagging `[Email Bounced: <addr>]` red pills, auto-cleared on email edit) + `Save & Resend Link` in Edit modal; (6) Enterprise Upgrade 3 added `7` clickable queue KPI pills, `SUB-#00XX` display/search, expanded DFW suburb classifier (`Aledo`, `Red Oak`, etc.) + editable Territory dropdown, Trade/Min-Crew filters, sticky right-pinned Actions column (zero `1280px` clipping), direct `Subcontractor Partners (1099)` nav jump link, W-2 active staff count fix, modal `z-index: 3500`, and plain Everyday Words Vault copy. Certified `175/175` (`66/66` Rack 14 incl. `test_67` + `85/85` SOC 2 + `10/10` Yamamoto + `14/14` Tessa) + Playwright `1280x800` visual QA (`0` console errors). (Live Browser QA Audit & Enterprise Subcontractor Module Upgrade (`12/14/2026` — Option B))",
+      "System Integrity",
+      "RESOLVED (LIVE AZURE `v5.7.18` `ecfffd0`)",
+      3,
+      "",
+      "",
+      "",
+      "2026-12-14T00:00:00",
+      null,
+      null
+    ],
+    [
+      300,
+      "BUG-203: Technical SEO & Schema.org Enterprise Hardening Wave 1 (Track 1 — `https://www.hwbcleaning.com`, Zero New DB Tables): (1) Registered `image/webp`, `font/woff2`, and `image/svg+xml` MIME types in `main_app.py` (fixing `application/octet-stream` under `nosniff` across `.webp` assets); (2) Split legacy aliases (`/accessibility.html → /accessibility`, `/terms-of-service → /terms`, `/capability → /capability-statement`, `/careers → /work-with-us`, `/contact` & `/contact-us → /get-quote`) into dedicated `301` redirects so `url_for()` emits strictly canonical links site-wide, added `301` public trailing-slash normalization in `main_app.py`, and restricted RFC 8288 `Link` canonical header + `X-Robots-Tag` to `HTTP 200` responses only (`main_app.py` + `blueprints/public.py`); (3) Added `Disallow: /api/`, `/forgot-password`, `/reset-password/` across all `8` explicit bot blocks in `static/robots.txt`; (4) Removed `.txt` manifests from XML sitemap (`core/services/seo_media_engine.py` + `static/sitemap.xml` + `core/ai_employee/seo_growth_engine.py`) and added `/academy/course/TRN-SAF-01` (`46` clean HTML URLs); (5) Upgraded Schema.org JSON-LD across all `46` pages (`[\"LocalBusiness\", \"Organization\"]` + `#localbusiness` + `additionalType` + `legalName` + `logo` + photo `image` + `UEI`/`CAGE` + typed Texas `City` `areaServed` + homepage `WebSite`, `Service` with `url`/`BusinessAudience`/`#localbusiness`, `Article` on `/methodology`, `/compliance`, `/ehsq`, `Course`+`Article`+3-level `BreadcrumbList` on `/academy/course/TRN-SAF-01`, and `BreadcrumbList` on all `7` previously missing routes); (6) Replaced footer `<h4>` tags with `<div class=\"footer-heading\">` + explicit footer logo dimensions, differentiated both duplicate `<h1>` pairs, and trimmed long titles/descriptions. Certified `176/176` (`67/67` Rack 14 incl. `test_68` + `85/85` SOC 2 + `10/10` Yamamoto + `14/14` Tessa) + `46/46` local sitemap audit + `6/6` real Chromium checks (`0` console/page/HTTP errors). (Technical SEO & Schema.org Enterprise Hardening Wave 1 (`12/14/2026` — Track 1))",
       "System Integrity",
       "RESOLVED (LOCAL — PENDING AZURE DEPLOY)",
       3,

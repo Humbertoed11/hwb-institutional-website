@@ -1,7 +1,21 @@
 {% extends "base.html" %}
 
-{% block title %}Standalone Consumer Report Disclosure (FCRA) | HWB Cleaning Services LLC{% endblock %}
+{% block title %}Consumer Report Disclosure (FCRA) | HWB Cleaning{% endblock %}
 {% block og_description %}Standalone disclosure regarding background reports for employment purposes under the Fair Credit Reporting Act (15 U.S.C. § 1681b(b)(2)(A)).{% endblock %}
+
+{% block head %}
+  <meta name="description" content="Standalone disclosure regarding background reports for employment purposes under the Fair Credit Reporting Act (15 U.S.C. § 1681b(b)(2)(A)).">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.hwbcleaning.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Consumer Report Disclosure", "item": "https://www.hwbcleaning.com/fcra-disclosure"}
+    ]
+  }
+  </script>
+{% endblock %}
 
 {% block content %}
 <section class="section-white" style="padding: 4.5rem 1.25rem 6rem 1.25rem; background: #ffffff;">

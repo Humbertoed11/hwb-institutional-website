@@ -2422,7 +2422,7 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         ):
             self.assertIn(f'/locations/{city_slug}', home_html, f"Footer must link to /locations/{city_slug}")
         const_html = self.client.get("/services/construction").get_data(as_text=True)
-        self.assertIn("3-Step Neighborhood &amp; 3-Phase Post-Construction Cleanup in DFW", const_html)
+        self.assertIn("Commercial Post-Construction Final Clean &amp; Subdivision Cleanup in DFW", const_html)
         self.assertIn("Division 1: 3-Step Neighborhood &amp; Street Cleanup", const_html)
         self.assertIn("Division 2: 3-Phase Interior Building Final Clean", const_html)
 
@@ -2433,7 +2433,7 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
         self.assertEqual(seo_emp_json.get("worker_name"), "lauri_tells_seo_growth_24x7")
         self.assertEqual(seo_emp_json.get("seo_health_score"), 100.0)
         self.assertEqual(seo_emp_json.get("city_hubs_count"), 18)
-        self.assertEqual(seo_emp_json.get("sitemap_urls_count"), 47)
+        self.assertEqual(seo_emp_json.get("sitemap_urls_count"), 46)
 
         # Pillar 2: /robots.txt AI crawlers & unblocked /compliance and /ehsq
         r_rob = self.client.get("/robots.txt", headers={"Host": "www.hwbcleaning.com"})
@@ -9324,6 +9324,169 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
                     cur.execute('DELETE FROM "SubcontractorPartners" WHERE id = %s;', (sub_id,))
                 conn.commit()
             conn.close()
+
+    def test_68_bug203_technical_seo_and_schema_hardening_gate(self):
+        """
+        BUG-203 Technical SEO & Schema.org Enterprise Hardening Gate:
+        1. Static .webp images return Content-Type: image/webp (never application/octet-stream)
+        2. Legacy alias URLs and public trailing slashes return 301 Permanent Redirects with zero canonical Link header
+        3. Global footer links resolve strictly to canonical URLs and avoid h4 heading skips
+        4. /robots.txt enforces /api/, /forgot-password, /reset-password/ across explicit bot sections
+        5. /sitemap.xml serves 46 clean HTML URLs including /academy/course/TRN-SAF-01 and excluding .txt manifests
+        6. Schema.org JSON-LD uses LocalBusiness+Organization, #localbusiness, Service, BreadcrumbList, Article, Course
+        7. Duplicate H1 pairs on capability/prequal and construction/subdivisions are differentiated
+        """
+        import json
+        import re
+        import xml.etree.ElementTree as ET
+
+        # 1. WebP MIME Type
+        r_webp = self.client.get("/static/img/hero_lobby.webp")
+        self.assertEqual(r_webp.status_code, 200)
+        self.assertIn("image/webp", (r_webp.headers.get("Content-Type") or "").lower())
+
+        # 2. Legacy Aliases & Trailing Slash 301 Redirects + RFC 8288 Link header scoping
+        redirect_pairs = [
+            ("/accessibility.html", "/accessibility"),
+            ("/terms-of-service", "/terms"),
+            ("/capability", "/capability-statement"),
+            ("/careers", "/work-with-us"),
+            ("/contact", "/get-quote"),
+            ("/contact-us", "/get-quote"),
+            ("/services/commercial/", "/services/commercial"),
+            ("/facilities/daycare-childcare/", "/facilities/daycare-childcare"),
+        ]
+        for src, dst in redirect_pairs:
+            resp = self.client.get(src, follow_redirects=False)
+            self.assertEqual(resp.status_code, 301, f"{src} must return 301, got {resp.status_code}")
+            loc = resp.headers.get("Location", "")
+            self.assertTrue(loc.endswith(dst), f"{src} Location {loc!r} must end with {dst!r}")
+            self.assertNotIn("Link", resp.headers, f"301 response for {src} must not emit canonical Link header")
+
+        r_404 = self.client.get("/definitely-missing-seo-route-404")
+        self.assertEqual(r_404.status_code, 404)
+        self.assertNotIn("Link", r_404.headers, "404 response must not emit canonical Link header")
+
+        # 3. Canonical footer URLs, no footer <h4> skip, and HTTP 200 Link canonical header
+        r_home = self.client.get("/")
+        self.assertEqual(r_home.status_code, 200)
+        self.assertIn('rel="canonical"', r_home.headers.get("Link", ""))
+        home_html = r_home.get_data(as_text=True)
+        footer_match = re.search(r"<footer[^>]*>(.*?)</footer>", home_html, re.S | re.I)
+        self.assertIsNotNone(footer_match)
+        footer_html = footer_match.group(1)
+        for bad_href in ('href="/accessibility.html"', 'href="/terms-of-service"', 'href="/capability"'):
+            self.assertNotIn(bad_href, footer_html, f"Footer must not emit non-canonical {bad_href}")
+        for good_href in ('href="/accessibility"', 'href="/terms"', 'href="/capability-statement"'):
+            self.assertIn(good_href, footer_html, f"Footer must emit canonical {good_href}")
+        self.assertNotIn("<h4", footer_html.lower(), "Footer must use .footer-heading div instead of <h4>")
+        self.assertIn("footer-heading", footer_html)
+
+        # 4. robots.txt explicit bot blocks disallow sensitive paths
+        r_rob = self.client.get("/robots.txt", headers={"Host": "www.hwbcleaning.com"})
+        self.assertEqual(r_rob.status_code, 200)
+        rob_text = r_rob.get_data(as_text=True)
+        for bot in ("OAI-SearchBot", "GPTBot", "PerplexityBot", "ClaudeBot", "bingbot"):
+            m_bot = re.search(rf"User-agent:\s*{re.escape(bot)}\n(.*?)(?=\nUser-agent:|\nSitemap:|\Z)", rob_text, re.S)
+            self.assertIsNotNone(m_bot, f"Missing robots.txt block for {bot}")
+            block = m_bot.group(1)
+            for dis in ("Disallow: /api/", "Disallow: /forgot-password", "Disallow: /reset-password/"):
+                self.assertIn(dis, block, f"{bot} block missing {dis}")
+
+        # 5. Sitemap XML has 46 clean HTML URLs, includes TRN-SAF-01, excludes .txt files
+        r_sm = self.client.get("/sitemap.xml")
+        self.assertEqual(r_sm.status_code, 200)
+        sm_root = ET.fromstring(r_sm.get_data(as_text=True))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        sm_locs = [el.text.strip() for el in sm_root.findall("sm:url/sm:loc", ns)]
+        self.assertEqual(len(sm_locs), 46, f"Expected 46 clean HTML URLs in /sitemap.xml, got {len(sm_locs)}")
+        self.assertIn("https://www.hwbcleaning.com/academy/course/TRN-SAF-01", sm_locs)
+        self.assertNotIn("https://www.hwbcleaning.com/llms.txt", sm_locs)
+        self.assertNotIn("https://www.hwbcleaning.com/llms-full.txt", sm_locs)
+
+        # Helper to parse all JSON-LD blocks on a page
+        def _extract_jsonld_nodes(html_str: str):
+            nodes = []
+            for raw in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html_str, re.S | re.I):
+                data = json.loads(raw.strip())
+                if isinstance(data, dict) and "@graph" in data:
+                    nodes.extend(data["@graph"])
+                elif isinstance(data, list):
+                    nodes.extend(data)
+                elif isinstance(data, dict):
+                    nodes.append(data)
+            return nodes
+
+        def _node_types(node: dict):
+            t = node.get("@type")
+            if isinstance(t, list):
+                return set(t)
+            return {t} if t else set()
+
+        # 6A. Root LocalBusiness + Organization + WebSite JSON-LD on homepage
+        home_nodes = _extract_jsonld_nodes(home_html)
+        self.assertFalse(any("ProfessionalService" in _node_types(n) for n in home_nodes), "Deprecated ProfessionalService must be replaced")
+        lb_nodes = [n for n in home_nodes if "LocalBusiness" in _node_types(n) and "Organization" in _node_types(n)]
+        self.assertTrue(lb_nodes, "Homepage must expose ['LocalBusiness', 'Organization'] root entity")
+        root_lb = lb_nodes[0]
+        self.assertEqual(root_lb.get("@id"), "https://www.hwbcleaning.com/#localbusiness")
+        self.assertEqual(root_lb.get("legalName"), "HWB Cleaning Services LLC")
+        self.assertIn("additionalType", root_lb)
+        self.assertIsInstance(root_lb.get("logo"), dict)
+        self.assertIsInstance(root_lb.get("identifier"), list)
+        self.assertTrue(any(isinstance(c, dict) and c.get("@type") == "City" for c in root_lb.get("areaServed", [])))
+        self.assertTrue(any("WebSite" in _node_types(n) for n in home_nodes), "Homepage must expose WebSite JSON-LD")
+
+        # 6B. Service JSON-LD upgrades
+        for svc_route in (
+            "/services/janitorial",
+            "/services/commercial",
+            "/services/industrial",
+            "/services/construction",
+            "/facilities/daycare-childcare",
+            "/locations/dallas",
+        ):
+            r_svc = self.client.get(svc_route)
+            self.assertEqual(r_svc.status_code, 200)
+            svc_nodes = [n for n in _extract_jsonld_nodes(r_svc.get_data(as_text=True)) if "Service" in _node_types(n)]
+            self.assertTrue(svc_nodes, f"{svc_route} missing Service JSON-LD")
+            svc = svc_nodes[0]
+            self.assertEqual(svc.get("provider", {}).get("@id"), "https://www.hwbcleaning.com/#localbusiness", svc_route)
+            self.assertEqual(svc.get("audience", {}).get("@type"), "BusinessAudience", svc_route)
+            self.assertTrue(str(svc.get("url", "")).startswith("https://www.hwbcleaning.com/"), svc_route)
+
+        # 6C. Article & Course JSON-LD on educational surfaces
+        for art_route in ("/methodology", "/compliance", "/ehsq"):
+            r_art = self.client.get(art_route)
+            self.assertEqual(r_art.status_code, 200)
+            art_nodes = _extract_jsonld_nodes(r_art.get_data(as_text=True))
+            self.assertTrue(any("Article" in _node_types(n) for n in art_nodes), f"{art_route} missing Article JSON-LD")
+            self.assertTrue(any("BreadcrumbList" in _node_types(n) for n in art_nodes), f"{art_route} missing BreadcrumbList")
+
+        r_course = self.client.get("/academy/course/TRN-SAF-01")
+        self.assertEqual(r_course.status_code, 200)
+        course_nodes = _extract_jsonld_nodes(r_course.get_data(as_text=True))
+        self.assertTrue(any("Course" in _node_types(n) for n in course_nodes), "TRN-SAF-01 missing Course JSON-LD")
+        self.assertTrue(any("Article" in _node_types(n) for n in course_nodes), "TRN-SAF-01 missing Article JSON-LD")
+        bc_course = [n for n in course_nodes if "BreadcrumbList" in _node_types(n)]
+        self.assertTrue(bc_course and len(bc_course[0].get("itemListElement", [])) == 3, "TRN-SAF-01 needs 3-level BreadcrumbList")
+
+        # 6D. BreadcrumbList coverage on all 7 previously missing sitemap routes
+        for bc_route in ("/capability-statement", "/prequal", "/academy", "/accessibility", "/privacy-policy", "/terms", "/fcra-disclosure"):
+            r_bc = self.client.get(bc_route)
+            self.assertEqual(r_bc.status_code, 200)
+            bc_nodes = _extract_jsonld_nodes(r_bc.get_data(as_text=True))
+            self.assertTrue(any("BreadcrumbList" in _node_types(n) for n in bc_nodes), f"{bc_route} missing BreadcrumbList JSON-LD")
+
+        # 7. Distinct H1 tags on formerly duplicate pairs
+        def _first_h1(path: str) -> str:
+            html_s = self.client.get(path).get_data(as_text=True)
+            m = re.search(r"<h1[^>]*>(.*?)</h1>", html_s, re.S | re.I)
+            self.assertIsNotNone(m, f"{path} missing <h1>")
+            return re.sub(r"<[^>]+>", "", m.group(1)).strip()
+
+        self.assertNotEqual(_first_h1("/capability-statement"), _first_h1("/prequal"))
+        self.assertNotEqual(_first_h1("/services/construction"), _first_h1("/facilities/construction-subdivisions"))
 
 
 if __name__ == "__main__":

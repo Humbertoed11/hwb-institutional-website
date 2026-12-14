@@ -1050,22 +1050,30 @@ def privacy_policy():
     return render_template('privacy_policy.html')
 
 @public_bp.route('/accessibility', endpoint='accessibility_statement')
-@public_bp.route('/accessibility.html')
 def accessibility_statement():
     """Official ADA Title III & WCAG 2.2 AA Accessibility Statement."""
     return render_template('accessibility.html')
+
+@public_bp.route('/accessibility.html', endpoint='accessibility_statement_legacy_redirect')
+def accessibility_statement_legacy_redirect():
+    """BUG-203: 301 redirect legacy .html alias to canonical /accessibility."""
+    return redirect(url_for('public.accessibility_statement'), code=301)
 
 @public_bp.route('/contact', endpoint='contact')
 @public_bp.route('/contact-us')
 def contact():
     """Contact entry point routing to commercial quote intake."""
-    return redirect(url_for('public.get_quote'))
+    return redirect(url_for('public.get_quote'), code=301)
 
 @public_bp.route('/terms', endpoint='terms_of_service')
-@public_bp.route('/terms-of-service')
 def terms_of_service():
     """Official SigmaFidelity™ Terms of Service view (Texas Collin County Jurisdiction & SOC 2 PI1.1)."""
     return render_template('terms.html')
+
+@public_bp.route('/terms-of-service', endpoint='terms_of_service_legacy_redirect')
+def terms_of_service_legacy_redirect():
+    """BUG-203: 301 redirect legacy /terms-of-service alias to canonical /terms."""
+    return redirect(url_for('public.terms_of_service'), code=301)
 
 @public_bp.route('/fcra-disclosure', endpoint='fcra_disclosure')
 def fcra_disclosure():
@@ -1315,10 +1323,14 @@ def api_unsubscribe_reason():
 
 
 @public_bp.route('/capability-statement', endpoint='capability_statement')
-@public_bp.route('/capability')
 def capability_statement():
     """Official 2026 Single-Sheet Capability Statement view & PDF printout."""
     return render_template('capability_statement.html')
+
+@public_bp.route('/capability', endpoint='capability_statement_legacy_redirect')
+def capability_statement_legacy_redirect():
+    """BUG-203: 301 redirect legacy /capability alias to canonical /capability-statement."""
+    return redirect(url_for('public.capability_statement'), code=301)
 
 @public_bp.route('/signature', endpoint='signature_vault')
 @public_bp.route('/my-signature')
@@ -2337,13 +2349,14 @@ def protect_staging_indexing(response):
         response.headers['X-Robots-Tag'] = (
             'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
         )
-    # RFC 8288 HTTP Link headers for AI Search & Canonical Discovery
-    canon_url = f"https://www.hwbcleaning.com{request.path}"
-    response.headers['Link'] = (
-        f'<{canon_url}>; rel="canonical", '
-        '<https://www.hwbcleaning.com/llms.txt>; rel="alternate"; type="text/plain"; title="AI Knowledge Summary", '
-        '<https://www.hwbcleaning.com/llms-full.txt>; rel="alternate"; type="text/plain"; title="AI Full Knowledge Corpus"'
-    )
+    # RFC 8288 HTTP Link headers for AI Search & Canonical Discovery (200 OK only — BUG-203)
+    if response.status_code == 200:
+        canon_url = f"https://www.hwbcleaning.com{request.path}"
+        response.headers['Link'] = (
+            f'<{canon_url}>; rel="canonical", '
+            '<https://www.hwbcleaning.com/llms.txt>; rel="alternate"; type="text/plain"; title="AI Knowledge Summary", '
+            '<https://www.hwbcleaning.com/llms-full.txt>; rel="alternate"; type="text/plain"; title="AI Full Knowledge Corpus"'
+        )
     return response
 
 @public_bp.route('/sitemap.xml', endpoint='sitemap_xml')
@@ -2396,8 +2409,8 @@ def work_with_us():
 
 @public_bp.route('/careers', methods=['GET'], endpoint='careers')
 def careers():
-    """SEO alias redirect to work-with-us."""
-    return redirect(url_for('public.work_with_us'))
+    """SEO alias 301 redirect to work-with-us."""
+    return redirect(url_for('public.work_with_us'), code=301)
 
 @public_bp.route('/onboard/bosanna', methods=['GET'], endpoint='bosanna_onboarding')
 @public_bp.route('/portal/bosanna/onboard', methods=['GET'], endpoint='bosanna_onboarding_portal')

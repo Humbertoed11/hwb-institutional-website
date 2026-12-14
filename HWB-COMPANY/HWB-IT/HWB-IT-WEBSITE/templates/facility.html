@@ -49,21 +49,35 @@
       },
       {
         "@type": "Service",
+        "@id": "https://www.hwbcleaning.com/facilities/{{ data.slug }}#service",
+        "url": "https://www.hwbcleaning.com/facilities/{{ data.slug }}",
         "name": {{ data.h1 | tojson }},
         "serviceType": {{ data.name | tojson }},
+        "audience": {
+          "@type": "BusinessAudience",
+          "audienceType": {{ (data.name ~ " Managers & Operations Directors") | tojson }}
+        },
         "image": {
           "@id": "https://www.hwbcleaning.com/facilities/{{ data.slug }}#primaryimage"
         },
         "provider": {
           "@type": "LocalBusiness",
           "name": "HWB Cleaning Services LLC",
-          "@id": "https://www.hwbcleaning.com",
+          "@id": "https://www.hwbcleaning.com/#localbusiness",
           "telephone": "+1-214-586-0257"
         },
-        "areaServed": {
-          "@type": "Place",
-          "name": "Dallas-Fort Worth Metroplex, Texas"
-        },
+        "areaServed": [
+          {"@type": "City", "name": "Dallas", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Plano", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Frisco", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "McKinney", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Fort Worth", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Arlington", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Allen", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Rockwall", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Addison", "containedInPlace": {"@type": "State", "name": "Texas"}},
+          {"@type": "City", "name": "Mansfield", "containedInPlace": {"@type": "State", "name": "Texas"}}
+        ],
         "description": {{ data.meta_desc | tojson }}
       },
       {

@@ -54,7 +54,7 @@
         "creator": {
           "@type": "Organization",
           "name": "HWB Cleaning Services LLC",
-          "@id": "https://www.hwbcleaning.com"
+          "@id": "https://www.hwbcleaning.com/#localbusiness"
         },
         "copyrightNotice": "Copyright 2026 HWB Cleaning Services LLC. All Rights Reserved.",
         "license": "https://www.hwbcleaning.com/terms",
@@ -63,15 +63,21 @@
       },
       {
         "@type": "Service",
+        "@id": "https://www.hwbcleaning.com{{ request.path }}#service",
+        "url": "https://www.hwbcleaning.com{{ request.path }}",
         "name": {{ data.h1 | tojson }},
         "serviceType": "Commercial Cleaning & Janitorial Services",
+        "audience": {
+          "@type": "BusinessAudience",
+          "audienceType": "Commercial Facility Managers, Office Directors & Property Owners"
+        },
         "image": {
           "@id": "https://www.hwbcleaning.com{{ request.path }}#primaryimage"
         },
         "provider": {
           "@type": "LocalBusiness",
           "name": "HWB Cleaning Services LLC",
-          "@id": "https://www.hwbcleaning.com"
+          "@id": "https://www.hwbcleaning.com/#localbusiness"
         },
         "areaServed": {
           "@type": "City",
