@@ -1641,12 +1641,36 @@ def admin_operations():
                     sub_where_clauses = []
                     sub_params = []
                     if search_q and active_view == 'workforce':
-                        sub_where_clauses.append("(company_name ILIKE %s OR contact_name ILIKE %s OR city ILIKE %s OR specialties ILIKE %s)")
-                        param_val = f"%{search_q}%"
-                        sub_params.extend([param_val, param_val, param_val, param_val])
+                        clean_sub_id = re.sub(r'^sub[-\s#]*0*', '', search_q.strip(), flags=re.IGNORECASE)
+                        if clean_sub_id.isdigit():
+                            sub_where_clauses.append("(id = %s OR company_name ILIKE %s OR contact_name ILIKE %s OR city ILIKE %s OR specialties ILIKE %s)")
+                            param_val = f"%{search_q}%"
+                            sub_params.extend([int(clean_sub_id), param_val, param_val, param_val, param_val])
+                        else:
+                            sub_where_clauses.append("(company_name ILIKE %s OR contact_name ILIKE %s OR city ILIKE %s OR specialties ILIKE %s OR email ILIKE %s)")
+                            param_val = f"%{search_q}%"
+                            sub_params.extend([param_val, param_val, param_val, param_val, param_val])
                     sub_where_str = ("WHERE " + " AND ".join(sub_where_clauses)) if sub_where_clauses else ""
                     cur.execute(f'SELECT * FROM "SubcontractorPartners" {sub_where_str} ORDER BY created_at DESC', tuple(sub_params))
-                    subcontractors = cur.fetchall()
+                    raw_subs = cur.fetchall()
+                    from core.services.subcontractor_doc_extractor import (
+                        resolve_subcontractor_territory,
+                        parse_coi_cert_holder_verified,
+                        extract_bounced_email_from_notes,
+                    )
+                    subcontractors = []
+                    for s_row in raw_subs:
+                        sd = dict(s_row)
+                        sd['territory'] = resolve_subcontractor_territory(
+                            sd.get('city'), sd.get('state'), sd.get('coverage_counties'), sd.get('notes')
+                        )
+                        sd['certificate_holder_verified'] = parse_coi_cert_holder_verified(sd.get('coi_extracted_json'))
+                        bounced_addr = extract_bounced_email_from_notes(sd.get('notes'))
+                        sd['bounced_email'] = bounced_addr
+                        sd['email_bounced'] = bool(bounced_addr)
+                        rate_val = str(sd.get('hourly_rate_range') or '').strip()
+                        sd['is_shift_availability'] = bool(rate_val and not re.search(r'\d', rate_val))
+                        subcontractors.append(sd)
                     subcontractors_count = len(subcontractors)
                     from core.services.labor_market_analytics import analyze_subcontractor_rates
                     subcontractor_rate_metrics = analyze_subcontractor_rates(subcontractors)

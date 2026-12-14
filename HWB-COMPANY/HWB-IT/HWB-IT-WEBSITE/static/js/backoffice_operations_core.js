@@ -9367,10 +9367,31 @@
         if (countSpan) countSpan.textContent = visibleCount;
     }
 
+    let _activeSubQueueFilter = '';
+
+    function setSubcontractorQueueFilter(queueKey, btnEl) {
+        _activeSubQueueFilter = queueKey || '';
+        document.querySelectorAll('#sub-queue-pills .sub-queue-pill').forEach(p => {
+            const isTarget = (p.getAttribute('data-sub-queue') || '') === _activeSubQueueFilter;
+            p.classList.toggle('active', isTarget);
+            if (isTarget) {
+                p.style.boxShadow = '0 0 0 2px #4c1d95';
+                p.style.transform = 'translateY(-1px)';
+            } else {
+                p.style.boxShadow = 'none';
+                p.style.transform = 'none';
+            }
+        });
+        filterSubcontractorsTable();
+    }
+
     function filterSubcontractorsTable() {
         const q = (document.getElementById('filter-subs-search')?.value || '').toLowerCase().trim();
         const status = document.getElementById('filter-subs-status')?.value || '';
         const coi = document.getElementById('filter-subs-coi')?.value || '';
+        const territory = document.getElementById('filter-subs-territory')?.value || '';
+        const specialty = (document.getElementById('filter-subs-specialty')?.value || '').toLowerCase().trim();
+        const minCrew = parseInt(document.getElementById('filter-subs-crew')?.value || '0', 10) || 0;
         const rows = document.querySelectorAll('#table-workforce-subcontractors .sub-data-row');
         let visibleCount = 0;
 
@@ -9378,11 +9399,33 @@
             const rowSearch = r.getAttribute('data-search') || '';
             const rowStatus = r.getAttribute('data-status') || '';
             const rowCoi = r.getAttribute('data-coi') || '';
+            const rowTerr = r.getAttribute('data-territory') || '';
+            const rowSpec = r.getAttribute('data-specialties') || '';
+            const rowCrew = parseInt(r.getAttribute('data-crew') || '0', 10) || 0;
+
             const matchQ = matchBooleanQuery(rowSearch, q);
             const matchStatus = !status || rowStatus === status;
             const matchCoi = !coi || rowCoi === coi;
+            const matchTerr = !territory || rowTerr === territory;
+            const matchSpec = !specialty || rowSpec.includes(specialty);
+            const matchCrew = !minCrew || rowCrew >= minCrew;
 
-            if (matchQ && matchStatus && matchCoi) {
+            let matchQueue = true;
+            if (_activeSubQueueFilter === 'docs_review') {
+                matchQueue = r.getAttribute('data-docs-review') === '1';
+            } else if (_activeSubQueueFilter === 'opened') {
+                matchQueue = r.getAttribute('data-opened') === '1';
+            } else if (_activeSubQueueFilter === 'unopened') {
+                matchQueue = r.getAttribute('data-unopened') === '1';
+            } else if (_activeSubQueueFilter === 'bounced') {
+                matchQueue = r.getAttribute('data-bounced') === '1';
+            } else if (_activeSubQueueFilter === 'coi_expired') {
+                matchQueue = r.getAttribute('data-coi-expired') === '1';
+            } else if (_activeSubQueueFilter === 'active') {
+                matchQueue = rowStatus === 'Active Partner';
+            }
+
+            if (matchQ && matchStatus && matchCoi && matchTerr && matchSpec && matchCrew && matchQueue) {
                 r.style.display = '';
                 visibleCount++;
             } else {
@@ -9506,7 +9549,7 @@
             if (value === 'Active Partner') {
                 selectElement.style.background = '#ecfdf5';
                 selectElement.style.color = '#065f46';
-            } else if (value === 'Do Not Use') {
+            } else if (value === 'Do Not Use' || value === 'COI Expired - Hold Dispatch') {
                 selectElement.style.background = '#fee2e2';
                 selectElement.style.color = '#991b1b';
             } else if (value === 'Pending COI') {
@@ -9749,8 +9792,9 @@
                 return;
             }
             const s = data.subcontractor;
+            const refCode = `SUB-#${String(s.id).padStart(4, '0')}`;
             document.getElementById('edit-sub-id').value = s.id;
-            document.getElementById('edit-sub-id-badge').innerText = `SUB #${s.id}`;
+            document.getElementById('edit-sub-id-badge').innerText = refCode;
             const applyBadge = document.getElementById('edit-sub-apply-date-badge');
             if (applyBadge) {
                 if (s.created_at) {
@@ -9786,12 +9830,26 @@
                 }
             }
             document.getElementById('edit-sub-city').value = s.city || '';
+            const terrEl = document.getElementById('edit-sub-territory');
+            if (terrEl) {
+                terrEl.value = s.territory || 'DFW Metroplex';
+            }
             document.getElementById('edit-sub-counties').value = s.coverage_counties || 'Dallas, Tarrant, Collin, Denton';
             document.getElementById('edit-sub-crew').value = s.crew_size || 2;
             document.getElementById('edit-sub-rate').value = s.hourly_rate_range || '$25 - $35/hr';
             document.getElementById('edit-sub-rating').value = s.rating || 5.0;
             document.getElementById('edit-sub-specialties').value = s.specialties || '';
-            document.getElementById('edit-sub-coi-status').value = s.coi_status || 'Pending';
+            const editCoiEl = document.getElementById('edit-sub-coi-status');
+            if (editCoiEl) {
+                const coiVal = s.coi_status || 'Pending';
+                if (!Array.from(editCoiEl.options).some(opt => opt.value === coiVal)) {
+                    const extraCoiOpt = document.createElement('option');
+                    extraCoiOpt.value = coiVal;
+                    extraCoiOpt.textContent = coiVal;
+                    editCoiEl.appendChild(extraCoiOpt);
+                }
+                editCoiEl.value = coiVal;
+            }
             document.getElementById('edit-sub-coi-date').value = s.coi_expiration_date ? s.coi_expiration_date.substring(0, 10) : '';
             document.getElementById('edit-sub-w9-status').value = s.w9_status || 'Pending';
             document.getElementById('edit-sub-dwc83').checked = !!s.dwc83_signed;
@@ -9842,16 +9900,10 @@
     }
     window.revealSubcontractorTinInModal = revealSubcontractorTinInModal;
 
-    async function saveSubcontractorEdit(event) {
-        event.preventDefault();
-        const id = document.getElementById('edit-sub-id').value;
-        const btn = document.getElementById('btn-submit-edit-sub');
-        const origHtml = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-
+    function _collectSubcontractorEditPayload() {
         const editEinInput = document.getElementById('edit-sub-ein');
-        const payload = {
+        const terrEl = document.getElementById('edit-sub-territory');
+        return {
             company_name: document.getElementById('edit-sub-company').value.trim(),
             status: document.getElementById('edit-sub-status').value,
             contact_name: document.getElementById('edit-sub-contact').value.trim(),
@@ -9860,8 +9912,9 @@
             ein_or_ssn: editEinInput ? editEinInput.value.trim() : '',
             tax_id_mode: editEinInput ? (editEinInput.getAttribute('data-tax-mode') || 'ein') : 'ein',
             city: document.getElementById('edit-sub-city').value.trim(),
+            territory: terrEl ? terrEl.value : '',
             coverage_counties: document.getElementById('edit-sub-counties').value.trim(),
-            crew_size: parseInt(document.getElementById('edit-sub-crew').value) || 2,
+            crew_size: parseInt(document.getElementById('edit-sub-crew').value, 10) || 2,
             hourly_rate_range: document.getElementById('edit-sub-rate').value.trim(),
             rating: parseFloat(document.getElementById('edit-sub-rating').value) || 5.0,
             specialties: document.getElementById('edit-sub-specialties').value.trim(),
@@ -9871,6 +9924,17 @@
             dwc83_signed: document.getElementById('edit-sub-dwc83').checked,
             notes: document.getElementById('edit-sub-notes').value.trim()
         };
+    }
+
+    async function saveSubcontractorEdit(event) {
+        event.preventDefault();
+        const id = document.getElementById('edit-sub-id').value;
+        const btn = document.getElementById('btn-submit-edit-sub');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+        const payload = _collectSubcontractorEditPayload();
 
         try {
             const res = await fetch(`/api/v1/workforce/subcontractors/${id}`, {
@@ -9895,22 +9959,239 @@
         }
     }
 
+    async function saveSubcontractorEditAndResend(btn) {
+        const id = document.getElementById('edit-sub-id')?.value;
+        if (!id) return;
+        const payload = _collectSubcontractorEditPayload();
+        const targetEmail = payload.email || '(no email entered)';
+        showDecision({
+            title: 'Save Changes & Resend Onboarding Link?',
+            text: `This will save updates for ${payload.company_name || 'this partner'} and email a fresh 7-day onboarding link to ${targetEmail}.`,
+            confirmText: 'Save & Send Email',
+            icon: 'fa-paper-plane',
+            onConfirm: async () => {
+                const origHtml = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving &amp; Sending...';
+                }
+                try {
+                    const saveRes = await fetch(`/api/v1/workforce/subcontractors/${id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const saveData = await saveRes.json();
+                    if (!saveRes.ok || saveData.status !== 'success') {
+                        showToast('Save failed: ' + (saveData.message || 'Unknown error'), 'error');
+                        return;
+                    }
+                    const sendRes = await fetch(`/api/v1/workforce/subcontractors/${id}/send-onboarding`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const sendData = await sendRes.json();
+                    if (sendRes.ok && sendData.status === 'success') {
+                        closeModal('modal-subcontractor-edit');
+                        showToast(sendData.message || 'Profile saved and onboarding link sent!', 'success');
+                        setTimeout(() => window.location.reload(), 700);
+                    } else {
+                        showToast('Profile saved, but email failed: ' + (sendData.message || 'Unknown error'), 'warning');
+                    }
+                } catch (err) {
+                    showToast('Network error saving and resending link.', 'error');
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }
+                }
+            }
+        });
+    }
+
+    window._activeSubcontractorModalRecord = null;
+
+    function _renderSub4PtChecklist(s) {
+        const checklistEl = document.getElementById('sub-doc-4pt-checklist');
+        if (!checklistEl) return;
+        const hasW9 = Boolean(s.w9_file_url || s.w9_status === 'Verified');
+        const hasMsa = Boolean(s.msa_signed && s.dwc83_signed);
+        const coiExpRaw = s.coi_expiration_date ? String(s.coi_expiration_date).substring(0, 10) : '';
+        const todayIso = new Date().toISOString().substring(0, 10);
+        const hasActiveCoi = Boolean((s.coi_file_url || s.coi_status === 'Verified') && coiExpRaw && coiExpRaw >= todayIso);
+        const certHolderOk = Boolean(s.certificate_holder_verified);
+
+        const pill = (ok, label, sub) => `
+            <div style="display:flex; align-items:flex-start; gap:0.45rem; padding:0.45rem 0.6rem; border-radius:6px; border:1px solid ${ok ? '#a7f3d0' : '#fde68a'}; background:${ok ? '#ecfdf5' : '#fffbeb'};">
+                <i class="fas ${ok ? 'fa-check-circle' : 'fa-exclamation-circle'}" style="color:${ok ? '#059669' : '#d97706'}; margin-top:2px; font-size:0.85rem;"></i>
+                <div>
+                    <div style="font-size:0.73rem; font-weight:800; color:${ok ? '#065f46' : '#92400e'};">${label}</div>
+                    <div style="font-size:0.67rem; font-weight:600; color:#475569;">${sub}</div>
+                </div>
+            </div>
+        `;
+
+        const msaDate = s.msa_signed_at ? String(s.msa_signed_at).substring(0, 10) : '';
+        checklistEl.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.55rem;">
+                <span style="font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; color:#0f172a;">
+                    4-Point Activation Checklist
+                </span>
+                <label for="sub-cert-holder-toggle" style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.72rem; font-weight:800; color:${certHolderOk ? '#065f46' : '#92400e'}; background:${certHolderOk ? '#ecfdf5' : '#fef3c7'}; border:1px solid ${certHolderOk ? '#6ee7b7' : '#fcd34d'}; padding:0.2rem 0.55rem; border-radius:5px; cursor:pointer;">
+                    <input type="checkbox" id="sub-cert-holder-toggle" ${certHolderOk ? 'checked' : ''} onchange="toggleSubCertHolderVerified(${s.id}, this.checked)" style="width:14px; height:14px; accent-color:#059669;">
+                    HWB Named as Certificate Holder
+                </label>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0.5rem;">
+                ${pill(hasW9, '1. Form W-9', hasW9 ? (s.w9_status || 'On File') : 'Missing W-9')}
+                ${pill(hasMsa, '2. MSA & DWC-83', hasMsa ? (msaDate ? 'Signed ' + msaDate : 'Signed') : 'Not Signed')}
+                ${pill(hasActiveCoi, '3. Active COI', hasActiveCoi ? ('Good thru ' + coiExpRaw) : (coiExpRaw ? 'Expired ' + coiExpRaw : 'Missing COI'))}
+                ${pill(certHolderOk, '4. Cert Holder', certHolderOk ? 'HWB P.O. Box Verified' : 'Needs HWB Listed')}
+            </div>
+        `;
+    }
+
+    async function toggleSubCertHolderVerified(subId, isChecked) {
+        try {
+            const res = await fetch(`/api/v1/workforce/subcontractors/${subId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ certificate_holder_verified: Boolean(isChecked) })
+            });
+            const data = await res.json();
+            if (res.ok && data.status === 'success') {
+                if (window._activeSubcontractorModalRecord && Number(window._activeSubcontractorModalRecord.id) === Number(subId)) {
+                    window._activeSubcontractorModalRecord.certificate_holder_verified = Boolean(isChecked);
+                    _renderSub4PtChecklist(window._activeSubcontractorModalRecord);
+                }
+                showToast(isChecked ? 'Marked HWB as verified Certificate Holder.' : 'Certificate Holder check cleared.', 'success');
+            } else {
+                showToast('Could not update Certificate Holder status: ' + (data.message || 'Error'), 'error');
+            }
+        } catch (err) {
+            showToast('Network error updating Certificate Holder status.', 'error');
+        }
+    }
+
+    function previewSubcontractorDoc(subId, docType, title, fileNameHint) {
+        const panel = document.getElementById('sub-doc-preview-panel');
+        const titleEl = document.getElementById('sub-doc-preview-title');
+        const bodyEl = document.getElementById('sub-doc-preview-body');
+        const newTabLink = document.getElementById('sub-doc-preview-newtab');
+        if (!panel || !bodyEl) return;
+
+        const inlineUrl = `/api/v1/workforce/subcontractors/${subId}/download/${docType}?inline=1`;
+        if (titleEl) titleEl.innerText = `Previewing: ${title}`;
+        if (newTabLink) newTabLink.href = inlineUrl;
+
+        const lowHint = String(fileNameHint || '').toLowerCase();
+        const isImg = lowHint.endsWith('.png') || lowHint.endsWith('.jpg') || lowHint.endsWith('.jpeg');
+        if (isImg) {
+            bodyEl.innerHTML = `<div style="padding:0.75rem; text-align:center; background:#f8fafc;"><img src="${inlineUrl}" alt="${title}" style="max-width:100%; max-height:460px; object-fit:contain; border-radius:4px;"></div>`;
+        } else {
+            bodyEl.innerHTML = `<iframe src="${inlineUrl}" title="${title}" style="width:100%; height:440px; border:0; display:block;"></iframe>`;
+        }
+        panel.style.display = 'block';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeSubcontractorDocPreview() {
+        const panel = document.getElementById('sub-doc-preview-panel');
+        const bodyEl = document.getElementById('sub-doc-preview-body');
+        if (bodyEl) bodyEl.innerHTML = '';
+        if (panel) panel.style.display = 'none';
+    }
+
+    function toggleSubCorrectionPanel() {
+        const panel = document.getElementById('sub-doc-correction-panel');
+        if (!panel) return;
+        panel.style.display = (panel.style.display === 'none' || !panel.style.display) ? 'block' : 'none';
+    }
+
+    async function submitSubcontractorCorrection(btn) {
+        const subId = document.getElementById('upload-sub-doc-id')?.value;
+        if (!subId) return;
+        const checkedItems = Array.from(document.querySelectorAll('#sub-doc-correction-panel .sub-corr-checkbox:checked'))
+            .map(cb => cb.value)
+            .filter(Boolean);
+        const customNote = (document.getElementById('sub-correction-note')?.value || '').trim();
+        if (!checkedItems.length && !customNote) {
+            showToast('Please select at least one item or enter a short note.', 'warning');
+            return;
+        }
+        const rec = window._activeSubcontractorModalRecord || {};
+        showDecision({
+            title: 'Send Document Correction Email?',
+            text: `Email ${rec.company_name || ('Partner #' + subId)} (${rec.email || 'no email on file'}) requesting: ${checkedItems.length ? checkedItems[0] : customNote}?`,
+            confirmText: 'Send Correction Email',
+            icon: 'fa-exclamation-triangle',
+            onConfirm: async () => {
+                const origHtml = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+                }
+                try {
+                    const res = await fetch(`/api/v1/workforce/subcontractors/${subId}/request-correction`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ items: checkedItems, custom_note: customNote })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.status === 'success') {
+                        const stagePill = document.getElementById('sub-doc-onb-stage-pill');
+                        if (stagePill && data.onboarding_status) {
+                            stagePill.innerText = `Stage: ${data.onboarding_status}`;
+                        }
+                        const rowStage = document.getElementById(`sub-onb-stage-${subId}`);
+                        if (rowStage && data.onboarding_status) {
+                            rowStage.innerText = `Stage: ${data.onboarding_status}`;
+                            rowStage.style.color = '#b45309';
+                        }
+                        if (data.sms_body && navigator.clipboard && !data.email_sent) {
+                            navigator.clipboard.writeText(data.sms_body).catch(() => {});
+                        }
+                        const panel = document.getElementById('sub-doc-correction-panel');
+                        if (panel) panel.style.display = 'none';
+                        showToast(data.message || 'Correction request sent!', 'success');
+                    } else {
+                        showToast('Could not send correction request: ' + (data.message || 'Unknown error'), 'error');
+                    }
+                } catch (err) {
+                    showToast('Network error sending correction request.', 'error');
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }
+                }
+            }
+        });
+    }
+
     async function openSubcontractorDocModal(subId) {
         const form = document.getElementById('form-upload-sub-doc');
         if (form) form.reset();
+        closeSubcontractorDocPreview();
+        const corrPanel = document.getElementById('sub-doc-correction-panel');
+        if (corrPanel) corrPanel.style.display = 'none';
+
         document.getElementById('upload-sub-doc-id').value = subId;
-        document.getElementById('sub-doc-modal-id').innerText = `SUB #${subId}`;
+        document.getElementById('sub-doc-modal-id').innerText = `SUB-#${String(subId).padStart(4, '0')}`;
 
         try {
             const res = await fetch(`/api/v1/workforce/subcontractors/${subId}`);
             if (!res.ok) {
-                showToast(`Unable to fetch partner document vault (HTTP ${res.status})`, 'error');
+                showToast(`Unable to load partner compliance files (HTTP ${res.status})`, 'error');
                 return;
             }
             const data = await res.json();
             if (data.status === 'success' && data.subcontractor) {
                 const s = data.subcontractor;
+                window._activeSubcontractorModalRecord = s;
                 document.getElementById('sub-doc-modal-company').innerText = s.company_name || `Subcontractor #${subId}`;
+                _renderSub4PtChecklist(s);
 
                 // Onboarding Link & Stage Pill (Canonical https://www.hwbcleaning.com — BUG-166)
                 const onbUrlInput = document.getElementById('sub-doc-onboarding-url');
@@ -9929,6 +10210,7 @@
                     company: s.company_name || `Partner #${subId}`,
                     contact: s.contact_name || 'Partner',
                     phone: s.phone || '',
+                    email: s.email || '',
                     onboardingUrl: canonicalOnbUrl,
                     smsBody: canonicalOnbUrl
                         ? `HWB Cleaning Services: Hi ${(s.contact_name || 'Partner').split(' ')[0]}, here is your secure subcontractor portal link to upload your COI & W-9: ${canonicalOnbUrl} - Questions? Call (214) 586-0257.`
@@ -9941,27 +10223,35 @@
                     smsBtn.href = `sms:${phoneTarget}?body=${encodeURIComponent(window._activeSubcontractorSmsMeta.smsBody)}`;
                 }
 
-                // Extracted W-9 Summary Card
+                // Plain-Language Partner Summary Card (Everyday Words — Zero Technical Jargon)
                 const summaryEl = document.getElementById('sub-doc-extracted-summary');
                 const docVersions = Array.isArray(s.document_versions) ? s.document_versions : [];
                 if (summaryEl) {
                     const addr = [s.street_address, s.city, s.state, s.zip_code].filter(Boolean).join(', ');
                     const tinBadge = s.has_encrypted_tin
-                        ? '<span style="background:#ecfdf5; color:#065f46; padding:1px 5px; border-radius:4px; font-size:0.65rem; font-weight:800; margin-left:4px;">AES-256 Vault ✓</span>'
+                        ? '<span style="background:#ecfdf5; color:#065f46; padding:1px 5px; border-radius:4px; font-size:0.65rem; font-weight:800; margin-left:4px;">Tax ID Secured ✓</span>'
                         : '';
-                    const sigHashShort = s.msa_signature_hash ? s.msa_signature_hash.substring(0, 16) + '...' : 'Pending Signature';
-                    const vaultCountBadge = `<span style="background:#eff6ff; color:#1d4ed8; padding:1px 6px; border-radius:4px; font-size:0.65rem; font-weight:800;">${docVersions.length} Encrypted File Version(s) in PostgreSQL 16.15</span>`;
+                    const signedDateStr = s.msa_signed_at ? String(s.msa_signed_at).substring(0, 10) : 'Pending Signature';
+                    const invitedStr = s.onboarding_invited_at ? String(s.onboarding_invited_at).substring(0, 10) : 'Not sent yet';
+                    const openedStr = s.onboarding_first_opened_at ? String(s.onboarding_first_opened_at).substring(0, 10) : 'Not opened yet';
+                    const policyMasked = s.coi_policy_masked || '';
+                    const coverageTxt = s.coi_coverage_amount ? ` · Coverage: ${s.coi_coverage_amount}` : '';
+                    const bounceAlert = s.email_bounced
+                        ? `<div style="grid-column:span 2; background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:6px 8px; border-radius:5px; font-weight:800;">Email Bounced (${s.bounced_email || s.email}) — Call or text this partner and update their email address.</div>`
+                        : '';
                     summaryEl.innerHTML = `
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 14px;">
-                            <div><strong>Legal Entity:</strong> ${s.legal_entity_name || s.contact_name || '--'}</div>
-                            <div><strong>Tax Class:</strong> ${s.tax_classification || '--'}</div>
-                            <div><strong>Tax ID (EIN/SSN):</strong> ${s.ein_or_ssn || '--'} ${tinBadge}</div>
-                            <div><strong>COI Carrier:</strong> ${s.coi_carrier || '--'} ${s.coi_policy_number ? '(' + s.coi_policy_number + ')' : ''}</div>
-                            <div style="grid-column:span 2;"><strong>Extracted Address:</strong> ${addr || 'Pending W-9 Upload'}</div>
-                            <div style="grid-column:span 2; font-family:monospace; font-size:0.7rem; color:#475569;"><strong>SHA-256 Signature Hash:</strong> ${sigHashShort}</div>
+                            ${bounceAlert}
+                            <div><strong>Legal Business Name:</strong> ${s.legal_entity_name || s.contact_name || '--'}</div>
+                            <div><strong>Tax Type:</strong> ${s.tax_classification || '--'}</div>
+                            <div><strong>Business Tax ID:</strong> ${s.ein_or_ssn || '--'} ${tinBadge}</div>
+                            <div><strong>Insurance Carrier:</strong> ${s.coi_carrier || '--'} ${policyMasked ? '(' + policyMasked + ')' : ''}${coverageTxt}</div>
+                            <div style="grid-column:span 2;"><strong>Business Address:</strong> ${addr || 'Waiting on Form W-9 upload'}</div>
+                            <div><strong>Agreement Signed On:</strong> ${signedDateStr}</div>
+                            <div><strong>Link Activity:</strong> Sent ${invitedStr} · Opened ${openedStr}</div>
                             <div style="grid-column:span 2; display:flex; align-items:center; justify-content:space-between; padding-top:4px; border-top:1px dashed #cbd5e1;">
-                                <span><strong>Database Document Vault:</strong></span>
-                                ${vaultCountBadge}
+                                <span><strong>Saved File Versions:</strong> ${docVersions.length} file(s) safely on record</span>
+                                <span style="font-size:0.7rem; font-weight:700; color:#475569;">Territory: ${s.territory || 'DFW Metroplex'}</span>
                             </div>
                         </div>
                     `;
@@ -9985,16 +10275,23 @@
                     coiBadge.style.color = '#92400e';
                 }
                 
-                coiExpText.innerText = s.coi_expiration_date ? `Policy Expiration: ${s.coi_expiration_date.substring(0, 10)}` : 'No expiration date recorded';
+                const covPart = s.coi_coverage_amount ? ` · Limit: ${s.coi_coverage_amount}` : '';
+                coiExpText.innerText = s.coi_expiration_date
+                    ? `Expires: ${s.coi_expiration_date.substring(0, 10)}${covPart}`
+                    : 'No expiration date recorded yet';
                 
                 if (s.coi_file_url && s.coi_file_url !== 'None' && s.coi_file_url !== 'null') {
+                    const safeCoiFile = String(s.coi_file_url).replace(/'/g, '');
                     coiAction.innerHTML = `
+                        <button type="button" onclick="previewSubcontractorDoc(${subId}, 'coi', 'Certificate of Insurance (COI)', '${safeCoiFile}')" class="sigma-mini-btn" style="color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; display: inline-flex; align-items: center; gap: 4px; font-weight: 800;">
+                            <i class="fas fa-eye"></i> Preview
+                        </button>
                         <a href="/api/v1/workforce/subcontractors/${subId}/download/coi" target="_blank" class="sigma-mini-btn" style="color: #059669; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
-                            <i class="fas fa-download"></i> Download COI
+                            <i class="fas fa-download"></i> Download
                         </a>
                     `;
                 } else {
-                    coiAction.innerHTML = `<span style="font-size:0.75rem; color:var(--slate-400); font-weight:600;">No file deposited</span>`;
+                    coiAction.innerHTML = `<span style="font-size:0.74rem; color:var(--slate-400); font-weight:600;">No file uploaded</span>`;
                 }
 
                 // W-9 UI
@@ -10012,13 +10309,17 @@
                 }
 
                 if (s.w9_file_url && s.w9_file_url !== 'None' && s.w9_file_url !== 'null') {
+                    const safeW9File = String(s.w9_file_url).replace(/'/g, '');
                     w9Action.innerHTML = `
+                        <button type="button" onclick="previewSubcontractorDoc(${subId}, 'w9', 'Form W-9', '${safeW9File}')" class="sigma-mini-btn" style="color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; display: inline-flex; align-items: center; gap: 4px; font-weight: 800;">
+                            <i class="fas fa-eye"></i> Preview
+                        </button>
                         <a href="/api/v1/workforce/subcontractors/${subId}/download/w9" target="_blank" class="sigma-mini-btn" style="color: #059669; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
-                            <i class="fas fa-download"></i> Download W-9
+                            <i class="fas fa-download"></i> Download
                         </a>
                     `;
                 } else {
-                    w9Action.innerHTML = `<span style="font-size:0.75rem; color:var(--slate-400); font-weight:600;">No file deposited</span>`;
+                    w9Action.innerHTML = `<span style="font-size:0.74rem; color:var(--slate-400); font-weight:600;">No file uploaded</span>`;
                 }
 
                 // MSA & TX DWC-83 UI
@@ -10027,29 +10328,34 @@
                 const msaAction = document.getElementById('sub-doc-msa-action');
                 if (msaBadge) {
                     if (s.msa_signed) {
-                        msaBadge.innerText = 'E-Signed ✓';
+                        msaBadge.innerText = 'Signed ✓';
                         msaBadge.style.background = '#ecfdf5';
                         msaBadge.style.color = '#065f46';
                     } else {
-                        msaBadge.innerText = 'Pending Signature';
+                        msaBadge.innerText = 'Not Signed';
                         msaBadge.style.background = '#fffbeb';
                         msaBadge.style.color = '#92400e';
                     }
                 }
                 if (msaSubtext) {
+                    const signedDate = s.msa_signed_at ? ` on ${String(s.msa_signed_at).substring(0, 10)}` : '';
                     msaSubtext.innerText = s.msa_signer_name
-                        ? `Signed by ${s.msa_signer_name} (${s.msa_signer_title || 'Owner'})`
-                        : 'Awaiting partner onboarding execution';
+                        ? `Signed by ${s.msa_signer_name} (${s.msa_signer_title || 'Owner'})${signedDate}`
+                        : 'Waiting for partner to sign in portal';
                 }
                 if (msaAction) {
                     if (s.msa_file_url && s.msa_file_url !== 'None' && s.msa_file_url !== 'null') {
+                        const safeMsaFile = String(s.msa_file_url).replace(/'/g, '');
                         msaAction.innerHTML = `
+                            <button type="button" onclick="previewSubcontractorDoc(${subId}, 'msa', 'Signed MSA & TX DWC-83', '${safeMsaFile}')" class="sigma-mini-btn" style="color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; display: inline-flex; align-items: center; gap: 4px; font-weight: 800;">
+                                <i class="fas fa-eye"></i> Preview
+                            </button>
                             <a href="/api/v1/workforce/subcontractors/${subId}/download/msa" target="_blank" class="sigma-mini-btn" style="color: #7c3aed; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
-                                <i class="fas fa-download"></i> Download MSA & DWC-83
+                                <i class="fas fa-download"></i> Download
                             </a>
                         `;
                     } else {
-                        msaAction.innerHTML = `<span style="font-size:0.75rem; color:var(--slate-400); font-weight:600;">No signed certificate</span>`;
+                        msaAction.innerHTML = `<span style="font-size:0.74rem; color:var(--slate-400); font-weight:600;">No signed file yet</span>`;
                     }
                 }
             }
@@ -10154,10 +10460,29 @@
         }
     }
 
+    function confirmSendSubcontractorOnboarding(subId, btn) {
+        const company = btn?.getAttribute('data-company') || `Partner #${subId}`;
+        const email = btn?.getAttribute('data-email') || 'no email on file (will generate link only)';
+        showDecision({
+            title: 'Send 1099 Onboarding Link?',
+            text: `Send a fresh 7-day self-service onboarding portal link to ${company} (${email})?`,
+            confirmText: 'Send Onboarding Email',
+            icon: 'fa-paper-plane',
+            onConfirm: () => sendSubcontractorOnboardingLink(subId, btn)
+        });
+    }
+
     function sendSubcontractorOnboardingFromModal(btn) {
         const subId = document.getElementById('upload-sub-doc-id')?.value;
         if (!subId) return;
-        sendSubcontractorOnboardingLink(subId, btn);
+        const meta = window._activeSubcontractorSmsMeta || {};
+        showDecision({
+            title: 'Send 1099 Onboarding Link?',
+            text: `Email a fresh 7-day self-service onboarding portal link to ${meta.company || ('Partner #' + subId)} (${meta.email || 'no email on file'})?`,
+            confirmText: 'Send Onboarding Email',
+            icon: 'fa-paper-plane',
+            onConfirm: () => sendSubcontractorOnboardingLink(subId, btn)
+        });
     }
 
     function copySubcontractorOnboardingLink() {
@@ -10203,29 +10528,74 @@
         return false;
     }
 
-    async function approveSubcontractorFromModal(btn) {
+    function approveSubcontractorFromModal(btn) {
         const subId = document.getElementById('upload-sub-doc-id')?.value;
         if (!subId) return;
+        const rec = window._activeSubcontractorModalRecord || {};
+        const certVerified = Boolean(rec.certificate_holder_verified);
+        const warningText = certVerified
+            ? `Activate ${rec.company_name || ('Partner #' + subId)} as an Active Partner and send their official welcome email?`
+            : `WARNING: HWB Cleaning Services LLC is NOT yet marked as verified Certificate Holder on this partner's COI. Are you sure you want to activate ${rec.company_name || ('Partner #' + subId)} and email them now? (Recommended: click "Request Correction" first.)`;
+
+        showDecision({
+            title: certVerified ? 'Activate 1099 Trade Partner?' : 'Certificate Holder Not Verified — Activate Anyway?',
+            text: warningText,
+            confirmText: certVerified ? 'Approve & Activate' : 'Activate Anyway',
+            isDestructive: !certVerified,
+            icon: certVerified ? 'fa-user-check' : 'fa-exclamation-triangle',
+            onConfirm: async () => {
+                const origHtml = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Approving...';
+                }
+                try {
+                    const res = await fetch(`/api/v1/workforce/subcontractors/${subId}/approve-partner`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.status === 'success') {
+                        showToast(data.message || 'Partner verified and activated!', 'success');
+                        closeModal('modal-subcontractor-doc-upload');
+                        setTimeout(() => window.location.reload(), 600);
+                    } else {
+                        showToast('Approval failed: ' + (data.message || 'Unknown error'), 'error');
+                    }
+                } catch (err) {
+                    showToast('Network error approving partner.', 'error');
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }
+                }
+            }
+        });
+    }
+
+    async function scanSubcontractorBounces(btn) {
         const origHtml = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Approving...';
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning...';
         }
         try {
-            const res = await fetch(`/api/v1/workforce/subcontractors/${subId}/approve-partner`, {
+            const res = await fetch('/api/v1/workforce/subcontractors/scan-bounces', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' }
             });
             const data = await res.json();
             if (res.ok && data.status === 'success') {
-                showToast(data.message || 'Partner verified and activated!', 'success');
-                closeModal('modal-subcontractor-doc-upload');
-                setTimeout(() => window.location.reload(), 600);
+                showToast(data.message || 'Outlook bounce scan complete.', data.matched_count > 0 ? 'warning' : 'success');
+                if (data.newly_flagged_count > 0) {
+                    setTimeout(() => window.location.reload(), 900);
+                }
             } else {
-                showToast('Approval failed: ' + (data.message || 'Unknown error'), 'error');
+                showToast(data.message || 'Unable to scan Outlook bounces.', 'warning');
             }
         } catch (err) {
-            showToast('Network error approving partner.', 'error');
+            showToast('Network error scanning Outlook bounces.', 'error');
         } finally {
             if (btn) {
                 btn.disabled = false;

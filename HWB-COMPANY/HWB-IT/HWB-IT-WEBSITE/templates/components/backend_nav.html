@@ -536,6 +536,10 @@
                         <span><i class="fas fa-users" style="color: #10b981;"></i> W-2 Personnel &amp; Roster</span>
                         <span class="sigma-jump-badge">Verified</span>
                     </a>
+                    <a href="{{ url_for('admin_operations', view='workforce', subtab='subcontractors') }}" class="sigma-jump-item">
+                        <span><i class="fas fa-handshake" style="color: #7c3aed;"></i> Subcontractor Partners (1099)</span>
+                        <span class="sigma-jump-badge" style="background: #f5f3ff; color: #6d28d9;">{{ subcontractors_count or 0 }} Crews</span>
+                    </a>
                     <a href="{{ url_for('admin_operations', view='workforce') }}#applicants" class="sigma-jump-item">
                         <span><i class="fas fa-user-plus" style="color: #0284c7;"></i> Applicant Tracking (ATS)</span>
                         <span class="sigma-jump-badge">Intake</span>

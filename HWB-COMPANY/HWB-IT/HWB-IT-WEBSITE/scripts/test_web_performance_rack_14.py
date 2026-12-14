@@ -9161,6 +9161,170 @@ class EnterpriseWebPerformanceTestSuite(unittest.TestCase):
             conn.commit()
             conn.close()
 
+    def test_67_bug202_enterprise_subcontractor_operations_gate(self):
+        """
+        BUG-202 Regression Gate: Verifies Enterprise Subcontractor Operations Standard:
+        - P0-1: Empty coi_status PATCH never wipes existing coi_status; all 7 COI options in edit modal.
+        - P0-2/P0-3: Confirmation gates on Approve & Send Onboarding Link.
+        - P0-4: COI Expired - Hold Dispatch present in filter, row, and edit modal dropdowns.
+        - Enterprise Upgrades 1-3: 4-point compliance checklist, Certificate Holder verify toggle,
+          1-click Request Correction endpoint, inline preview (?inline=1), DFW suburb territory
+          classification (Aledo, Red Oak), email bounce tag auto-clear on email edit, and UI controls.
+        """
+        import uuid
+        from core.services.database import get_db
+        from core.services.subcontractor_doc_extractor import (
+            infer_subcontractor_territory,
+            resolve_subcontractor_territory,
+            mask_policy_number,
+        )
+
+        # 1. Territory classifier & auto-heal for DFW suburbs (Aledo, Red Oak)
+        self.assertEqual(infer_subcontractor_territory("Aledo", "TX"), "DFW Metroplex")
+        self.assertEqual(infer_subcontractor_territory("Red Oak", "TX"), "DFW Metroplex")
+        self.assertEqual(infer_subcontractor_territory("Houston", "TX"), "Texas Expansion")
+        self.assertEqual(infer_subcontractor_territory("Atlanta", "GA"), "Out-of-State Reserve")
+        self.assertEqual(
+            resolve_subcontractor_territory("Aledo", "TX", "", "[Territory: Out-of-State Reserve] Legacy note"),
+            "DFW Metroplex",
+        )
+        self.assertEqual(mask_policy_number("CGL-9988776655"), "***6655")
+
+        auth_client = self.get_auth_client()
+
+        # 2. Verify rendered Workforce Subcontractor UI & Nav Jump Link
+        resp_html = auth_client.get("/admin/operations?view=workforce&subtab=subcontractors")
+        self.assertEqual(resp_html.status_code, 200)
+        html = resp_html.get_data(as_text=True)
+        for required_marker in (
+            'id="sub-queue-pills"',
+            'id="filter-subs-territory"',
+            'id="filter-subs-specialty"',
+            'id="filter-subs-crew"',
+            'scanSubcontractorBounces(this)',
+            'id="edit-sub-territory"',
+            'id="btn-save-resend-sub"',
+            'id="sub-doc-4pt-checklist"',
+            'id="sub-doc-preview-panel"',
+            'id="sub-doc-correction-panel"',
+            'COI Expired - Hold Dispatch',
+            'Needs Assistance',
+            'Subcontractor Partners (1099)',
+            'position: sticky; right: 0;',
+            'z-index: 3500;',
+        ):
+            self.assertIn(required_marker, html, f"Missing BUG-202 UI marker: {required_marker}")
+        self.assertNotIn("TIN Verification for 1099 Remittance", html)
+        sub_modal_start = html.find('id="modal-subcontractor-doc-upload"')
+        sub_modal_end = html.find('id="modal-workforce-notes"', sub_modal_start)
+        sub_modal_html = html[sub_modal_start:sub_modal_end]
+        self.assertNotIn("Securely Deposit to Vault", sub_modal_html)
+
+        # 3. End-to-end API checks on an isolated synthetic partner (cleaned up in finally)
+        uid = uuid.uuid4().hex[:8]
+        conn = get_db(app.config["DATABASE_URL"])
+        sub_id = None
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO "SubcontractorPartners" (
+                        company_name, contact_name, phone, email, city, state,
+                        crew_size, specialties, coi_status, coi_policy_number,
+                        w9_status, status, notes
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id;
+                    """,
+                    (
+                        f"Bug202 QA Crew {uid}",
+                        "QA Tester",
+                        "(214) 555-0199",
+                        f"qa-{uid}@example.com",
+                        "Aledo",
+                        "TX",
+                        4,
+                        "Post-Construction Cleaning",
+                        "Self-Reported",
+                        "POL-1234567890",
+                        "Pending",
+                        "Vetting",
+                        f"[Territory: Out-of-State Reserve] [Email Bounced: qa-{uid}@example.com] QA test row",
+                    ),
+                )
+                row = cur.fetchone()
+                sub_id = row["id"] if isinstance(row, dict) else row[0]
+            conn.commit()
+
+            # GET enriches territory (auto-healed to DFW Metroplex), policy mask, bounce flag
+            r_get = auth_client.get(f"/api/v1/workforce/subcontractors/{sub_id}")
+            self.assertEqual(r_get.status_code, 200)
+            sub_data = r_get.get_json()["subcontractor"]
+            self.assertEqual(sub_data["territory"], "DFW Metroplex")
+            self.assertEqual(sub_data["coi_policy_masked"], "***7890")
+            self.assertTrue(sub_data["email_bounced"])
+            self.assertFalse(sub_data["certificate_holder_verified"])
+
+            # P0-1: PATCH with blank coi_status must NOT overwrite 'Self-Reported'
+            r_patch = auth_client.patch(
+                f"/api/v1/workforce/subcontractors/{sub_id}",
+                json={
+                    "coi_status": "",
+                    "territory": "Texas Expansion",
+                    "email": f"qa-fixed-{uid}@example.com",
+                    "certificate_holder_verified": True,
+                },
+            )
+            self.assertEqual(r_patch.status_code, 200, r_patch.get_data(as_text=True))
+
+            r_get2 = auth_client.get(f"/api/v1/workforce/subcontractors/{sub_id}")
+            sub_after = r_get2.get_json()["subcontractor"]
+            self.assertEqual(sub_after["coi_status"], "Self-Reported")
+            self.assertEqual(sub_after["territory"], "Texas Expansion")
+            self.assertFalse(sub_after["email_bounced"])
+            self.assertTrue(sub_after["certificate_holder_verified"])
+
+            # Upload tiny valid PDF & verify ?inline=1 serves inline preview headers
+            minimal_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+            import io as _io
+            r_up = auth_client.post(
+                f"/api/v1/workforce/subcontractors/{sub_id}/documents",
+                data={
+                    "document_type": "Certificate of Insurance (COI)",
+                    "expiration_date": "2027-12-31",
+                    "document": (_io.BytesIO(minimal_pdf), f"coi_{uid}.pdf"),
+                },
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(r_up.status_code, 201, r_up.get_data(as_text=True))
+
+            r_inline = auth_client.get(f"/api/v1/workforce/subcontractors/{sub_id}/download/coi?inline=1")
+            self.assertEqual(r_inline.status_code, 200)
+            self.assertIn("inline", (r_inline.headers.get("Content-Disposition") or "").lower())
+            self.assertEqual(r_inline.headers.get("X-Frame-Options"), "SAMEORIGIN")
+
+            # Enterprise Upgrade 1: Request Correction endpoint (safe non-routable @example.com skips live SMTP)
+            r_corr = auth_client.post(
+                f"/api/v1/workforce/subcontractors/{sub_id}/request-correction",
+                json={
+                    "items": ["Add HWB Cleaning Services LLC as Certificate Holder on COI"],
+                    "custom_note": "Please send updated ACORD 25.",
+                },
+            )
+            self.assertEqual(r_corr.status_code, 200, r_corr.get_data(as_text=True))
+            corr_json = r_corr.get_json()
+            self.assertEqual(corr_json["onboarding_status"], "Correction Requested")
+            self.assertIn("38465", corr_json.get("sms_body", ""))
+            self.assertIn("/onboard/subcontractor/", corr_json.get("onboarding_url", ""))
+        finally:
+            conn.rollback()
+            if sub_id:
+                with conn.cursor() as cur:
+                    cur.execute('DELETE FROM "GlobalActivities" WHERE parent_type = %s AND parent_id = %s;', ("Subcontractor", sub_id))
+                    cur.execute('DELETE FROM "SubcontractorDocuments" WHERE subcontractor_id = %s;', (sub_id,))
+                    cur.execute('DELETE FROM "SubcontractorPartners" WHERE id = %s;', (sub_id,))
+                conn.commit()
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

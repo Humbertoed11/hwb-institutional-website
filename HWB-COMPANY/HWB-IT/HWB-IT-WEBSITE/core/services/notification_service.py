@@ -6,7 +6,7 @@ Custodians: George (Systems Architect) & Humberto Dominguez (CEO)
 
 import os
 import requests
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Tuple, List, Optional
 from core.services.email_service import transmit_email
 from core.services.sanitizer import clean_phone, clean_email
 
@@ -1193,6 +1193,94 @@ def send_subcontractor_coi_renewal_email(partner_data: Dict[str, Any]) -> Tuple[
                 </a>
             </div>
             <p style="font-size: 13px; color: #475569; margin-top: 16px;">Questions? Simply reply to this email or call our Dallas operations desk at <strong>(214) 586-0257</strong>.</p>
+        </div>
+    </div>
+    """
+    return transmit_email([email], subject, body_html, attach_signature=True, stream_type="transactional")
+
+
+def send_subcontractor_correction_email(
+    partner_data: Dict[str, Any],
+    requested_items: Optional[List[str]] = None,
+    custom_note: str = "",
+) -> Tuple[bool, str]:
+    """
+    Sends a plain-language document correction request to a 1099 trade partner
+    (for example, asking them to add HWB Cleaning Services LLC as Certificate Holder
+    on their Certificate of Insurance or upload a missing Form W-9).
+    """
+    email = clean_email(partner_data.get("email"))
+    if not email or email.endswith((".test", ".local", ".invalid", "@example.com")):
+        return False, "Skipped non-routable or missing partner email"
+
+    company_name = partner_data.get("company_name") or "Trade Partner"
+    contact_name = partner_data.get("contact_name") or "Partner"
+    partner_id = partner_data.get("partner_id") or partner_data.get("id") or "0001"
+    ref_code = f"SUB-#{int(partner_id):04d}" if str(partner_id).isdigit() else f"SUB-#{partner_id}"
+    onboarding_url = build_canonical_portal_url(partner_data.get("onboarding_url"), "/work-with-us")
+
+    items = [str(it).strip() for it in (requested_items or []) if str(it).strip()]
+    if not items:
+        items = ["Upload an updated Certificate of Insurance listing HWB Cleaning Services LLC as Certificate Holder"]
+
+    needs_cert_holder_box = any(
+        ("certificate holder" in it.lower() or "additional insured" in it.lower() or "coi" in it.lower())
+        for it in items
+    )
+
+    items_html = "".join(
+        f'<li style="margin-bottom: 6px; color: #0f172a;">{it}</li>'
+        for it in items
+    )
+    cert_holder_html = ""
+    if needs_cert_holder_box:
+        cert_holder_html = """
+        <div style="background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 6px; padding: 12px 14px; margin: 16px 0; font-size: 13px; color: #0f172a; line-height: 1.5;">
+            <div style="font-weight: 800; color: #92400e; margin-bottom: 4px;">Exact Certificate Holder Details for Your Insurance Agent:</div>
+            <strong>HWB Cleaning Services LLC</strong><br>
+            P.O. Box 38465<br>
+            Dallas, TX 75238
+        </div>
+        """
+
+    note_clean = str(custom_note or "").strip()
+    note_html = (
+        f'<div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; margin: 14px 0; font-size: 13px; color: #334155;">'
+        f'<strong>Note from our Operations Desk:</strong> {note_clean}</div>'
+        if note_clean
+        else ""
+    )
+
+    subject = f"HWB Cleaning Services — Quick Document Update Needed for {company_name} ({ref_code})"
+    body_html = f"""
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; padding: 28px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 600px; margin: 0 auto; color: #0f172a;">
+        <div style="border-bottom: 3px solid #d97706; padding-bottom: 14px; margin-bottom: 20px;">
+            <div style="font-weight: 800; font-size: 19px; color: #0f172a;">HWB Cleaning Services LLC</div>
+            <div style="font-size: 12px; color: #b45309; font-weight: 700; margin-top: 4px;">Trade Partner File Update Needed &bull; {ref_code}</div>
+        </div>
+        <div style="font-size: 14px; line-height: 1.6; color: #1e293b;">
+            <p style="margin-top: 0;">Hello <strong>{contact_name}</strong>,</p>
+            <p>
+                Thank you for sending your paperwork for <strong>{company_name}</strong>. We reviewed your file and need
+                the quick update below before we can finish activating your partner profile:
+            </p>
+            <ul style="font-size: 14px; line-height: 1.6; padding-left: 20px; margin: 12px 0;">
+                {items_html}
+            </ul>
+            {cert_holder_html}
+            {note_html}
+            <p>
+                Once your insurance agent sends the updated copy (or you have the missing file ready), please upload it
+                using your secure partner link below:
+            </p>
+            <div style="text-align: center; margin: 22px 0;">
+                <a href="{onboarding_url}" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 28px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none;">
+                    Upload Updated Document &rarr;
+                </a>
+            </div>
+            <p style="font-size: 13px; color: #475569; margin-top: 16px;">
+                Questions? Simply reply to this email or call our Dallas operations desk at <strong>(214) 586-0257</strong>.
+            </p>
         </div>
     </div>
     """

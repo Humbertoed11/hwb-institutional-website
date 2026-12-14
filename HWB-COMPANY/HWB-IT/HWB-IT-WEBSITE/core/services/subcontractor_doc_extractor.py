@@ -1368,3 +1368,146 @@ def list_subcontractor_document_versions(conn: Any, subcontractor_id: int) -> Li
         return result
 
 
+# ==============================================================================
+# BUG-202: Enterprise Subcontractor Territory, Compliance & Bounce Helpers
+# ==============================================================================
+
+DFW_TERRITORY_TOKENS = (
+    "dallas", "fort worth", "ft worth", "ft. worth", "dfw", "plano", "frisco",
+    "mckinney", "allen", "richardson", "addison", "irving", "las colinas",
+    "arlington", "grand prairie", "mansfield", "waxahachie", "prosper", "celina",
+    "denton", "rockwall", "southlake", "carrollton", "coppell", "lewisville",
+    "flower mound", "garland", "mesquite", "lavon", "forney", "midlothian",
+    "burleson", "weatherford", "grapevine", "euless", "bedford", "hurst",
+    "keller", "roanoke", "north texas", "metroplex", "aledo", "red oak",
+    "desoto", "de soto", "duncanville", "cedar hill", "lancaster", "rowlett",
+    "sachse", "wylie", "murphy", "anna", "melissa", "princeton", "colleyville",
+    "north richland hills", "nrh", "haltom city", "watauga", "saginaw", "azle",
+    "crowley", "cleburne", "mid cities", "mid-cities", "white settlement",
+    "benbrook", "kennedale", "joshua", "ferris", "ennis", "terrell",
+    "royse city", "fate", "heath", "little elm", "the colony", "corinth",
+    "lake dallas", "highland village", "trophy club", "westlake", "haslet",
+    "justin", "argyle", "bartonville", "sunnyvale", "seagoville", "balch springs",
+    "farmers branch", "university park", "highland park", "cockrell hill",
+    "glenn heights", "ovilla", "venus", "alvarado", "granbury", "springtown",
+    "decatur", "kaufman", "parker county", "ellis county", "tarrant", "collin",
+    "johnson county", "wise county", "hood county", "hunt county", "greenville",
+    "sherman", "denison", "gainesville", "pilot point", "aubrey", "sanger",
+    "krum", "lake worth", "river oaks", "sansom park", "richland hills",
+    "pantego", "dalworthington gardens", "hutchins", "wilmer", "crandall",
+    "combine", "caddo mills", "josephine", "nevada", "blue ridge", "farmersville",
+    "lucas", "fairview", "parker", "oak point", "cross roads", "shady shores",
+    "hickory creek", "double oak", "copper canyon", "lantan", "lantana",
+)
+
+TX_EXPANSION_TOKENS = (
+    "houston", "san antonio", "austin", "waco", "tyler", "lubbock", "el paso",
+    "corpus christi", "killeen", "temple", "bryan", "college station", "beaumont",
+    "abilene", "amarillo", "midland", "odessa", "laredo", "mcallen", "brownsville",
+    "round rock", "cedar park", "pflugerville", "georgetown", "san marcos",
+    "new braunfels", "sugar land", "katy", "pearland", "pasadena", "the woodlands",
+    "conroe", "spring", "cypress", "humble", "baytown", "league city", "galveston",
+    "longview", "marshall", "texarkana", "wichita falls", "san angelo", "victoria",
+    "texas",
+)
+
+VALID_TERRITORIES = ("DFW Metroplex", "Texas Expansion", "Out-of-State Reserve")
+
+
+def infer_subcontractor_territory(
+    city: Optional[str],
+    state: Optional[str] = "",
+    coverage_counties: Optional[str] = "",
+) -> str:
+    """Classifies a subcontractor into DFW Metroplex, Texas Expansion, or Out-of-State Reserve."""
+    city_low = str(city or "").strip().lower()
+    state_up = str(state or "").strip().upper()
+    counties_low = str(coverage_counties or "").strip().lower()
+    combined = f"{city_low} {counties_low}".strip()
+
+    if not city_low and (not state_up or state_up in ("TX", "TEXAS")):
+        return "DFW Metroplex"
+    if any(tok in city_low for tok in DFW_TERRITORY_TOKENS):
+        return "DFW Metroplex"
+    if state_up in ("TX", "TEXAS", "") and any(tok in combined for tok in ("dallas", "tarrant", "collin", "denton", "ellis", "rockwall", "kaufman", "parker", "johnson", "dfw")):
+        return "DFW Metroplex"
+    if any(tok in city_low for tok in TX_EXPANSION_TOKENS) or state_up in ("TX", "TEXAS"):
+        return "Texas Expansion"
+    return "Out-of-State Reserve"
+
+
+def resolve_subcontractor_territory(
+    city: Optional[str],
+    state: Optional[str] = "",
+    coverage_counties: Optional[str] = "",
+    notes: Optional[str] = "",
+) -> str:
+    """
+    Returns the partner's active territory. Auto-heals legacy DFW suburbs (such as Aledo or
+    Red Oak) that were previously tagged '[Territory: Out-of-State Reserve]' prior to BUG-202.
+    """
+    notes_str = str(notes or "")
+    inferred = infer_subcontractor_territory(city, state, coverage_counties)
+    match = re.search(r"\[Territory:\s*([^\]]+)\]", notes_str, re.IGNORECASE)
+    if match:
+        tagged = match.group(1).strip()
+        if tagged in VALID_TERRITORIES:
+            if tagged == "Out-of-State Reserve" and inferred == "DFW Metroplex":
+                return "DFW Metroplex"
+            return tagged
+    return inferred
+
+
+def upsert_subcontractor_note_tag(notes: Optional[str], tag_name: str, value: str) -> str:
+    """Inserts or replaces a bracketed metadata tag like [Territory: DFW Metroplex] inside notes."""
+    base = str(notes or "").strip()
+    clean_val = str(value or "").strip()
+    pattern = re.compile(rf"\[{re.escape(tag_name)}:\s*[^\]]*\]", re.IGNORECASE)
+    tag_str = f"[{tag_name}: {clean_val}]"
+    if pattern.search(base):
+        updated = pattern.sub(tag_str, base, count=1)
+    else:
+        updated = f"{tag_str} {base}".strip() if base else tag_str
+    return re.sub(r"\s{2,}", " ", updated).strip()
+
+
+def remove_subcontractor_note_tag(notes: Optional[str], tag_name: str) -> str:
+    """Removes a bracketed metadata tag like [Email Bounced: ...] from notes."""
+    base = str(notes or "")
+    pattern = re.compile(rf"\[{re.escape(tag_name)}:\s*[^\]]*\]\s*", re.IGNORECASE)
+    cleaned = pattern.sub("", base).strip()
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
+def extract_bounced_email_from_notes(notes: Optional[str]) -> str:
+    """Extracts the bounced email address from [Email Bounced: ...] tag if present."""
+    match = re.search(r"\[Email Bounced:\s*([^\]]+)\]", str(notes or ""), re.IGNORECASE)
+    return match.group(1).strip() if match else ""
+
+
+def parse_coi_cert_holder_verified(coi_extracted_json: Any) -> bool:
+    """Safely extracts certificate_holder_verified boolean from COI metadata JSON."""
+    if not coi_extracted_json:
+        return False
+    if isinstance(coi_extracted_json, dict):
+        return bool(coi_extracted_json.get("certificate_holder_verified"))
+    try:
+        parsed = json.loads(str(coi_extracted_json))
+        if isinstance(parsed, dict):
+            return bool(parsed.get("certificate_holder_verified"))
+    except Exception:
+        pass
+    return False
+
+
+def mask_policy_number(policy_number: Optional[str]) -> str:
+    """Masks all but the last 4 characters of a COI policy number for backoffice display."""
+    raw = str(policy_number or "").strip()
+    if not raw:
+        return ""
+    if len(raw) <= 4:
+        return raw
+    return f"***{raw[-4:]}"
+
+
+

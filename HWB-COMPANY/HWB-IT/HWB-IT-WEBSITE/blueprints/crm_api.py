@@ -5531,22 +5531,11 @@ def api_workforce_subcontractor():
     no_guarantee_agreed = str(data.get('sub_no_guarantee_agreed', 'false')).lower() in ('true', '1', 'yes')
     raw_notes = data.get('notes') or 'Registered via subcontractor portal.'
     sub_tag = "[Preliminary Terms Acknowledged: True]" if (prelim_dwc83_ack and no_guarantee_agreed) else "[Preliminary Terms Acknowledged: Incomplete]"
-    city_lower_check = (city or '').lower()
-    dfw_tokens = (
-        'dallas', 'fort worth', 'ft worth', 'dfw', 'plano', 'frisco', 'mckinney', 'allen',
-        'richardson', 'addison', 'irving', 'las colinas', 'arlington', 'grand prairie',
-        'mansfield', 'waxahachie', 'prosper', 'celina', 'denton', 'rockwall', 'southlake',
-        'carrollton', 'coppell', 'lewisville', 'flower mound', 'garland', 'mesquite',
-        'lavon', 'forney', 'midlothian', 'burleson', 'weatherford', 'grapevine', 'euless',
-        'bedford', 'hurst', 'keller', 'roanoke', 'north texas', 'metroplex'
+    from core.services.subcontractor_doc_extractor import infer_subcontractor_territory
+    inferred_territory = infer_subcontractor_territory(
+        city, data.get('state') or 'TX', data.get('coverage_counties') or ''
     )
-    tx_tokens = ('houston', 'san antonio', 'austin', 'waco', 'tyler', 'lubbock', 'el paso', 'corpus christi', 'texas')
-    if any(tok in city_lower_check for tok in dfw_tokens) or not city_lower_check:
-        territory_tag = "[Territory: DFW Metroplex]"
-    elif any(tok in city_lower_check for tok in tx_tokens):
-        territory_tag = "[Territory: Texas Expansion]"
-    else:
-        territory_tag = "[Territory: Out-of-State Reserve]"
+    territory_tag = f"[Territory: {inferred_territory}]"
     notes = f"{territory_tag} {sub_tag} {raw_notes}".strip() if sub_tag not in raw_notes else f"{territory_tag} {raw_notes}".strip()
 
     phone_digits = extract_phone_digits(phone)
@@ -6228,7 +6217,13 @@ def api_manage_subcontractor(id):
         ensure_subcontractor_onboarding_schema(conn)
         with conn.cursor() as cur:
             if request.method == 'GET':
-                from core.services.subcontractor_doc_extractor import list_subcontractor_document_versions
+                from core.services.subcontractor_doc_extractor import (
+                    list_subcontractor_document_versions,
+                    resolve_subcontractor_territory,
+                    parse_coi_cert_holder_verified,
+                    extract_bounced_email_from_notes,
+                    mask_policy_number,
+                )
                 cur.execute('SELECT * FROM "SubcontractorPartners" WHERE id = %s;', (id,))
                 sub = cur.fetchone()
                 if not sub:
@@ -6236,6 +6231,14 @@ def api_manage_subcontractor(id):
                 s_sub = serialize_row(sub)
                 s_sub['has_encrypted_tin'] = bool(s_sub.pop('w9_tin_encrypted', None))
                 s_sub['document_versions'] = list_subcontractor_document_versions(conn, id)
+                s_sub['territory'] = resolve_subcontractor_territory(
+                    s_sub.get('city'), s_sub.get('state'), s_sub.get('coverage_counties'), s_sub.get('notes')
+                )
+                s_sub['certificate_holder_verified'] = parse_coi_cert_holder_verified(s_sub.get('coi_extracted_json'))
+                s_sub['coi_policy_masked'] = mask_policy_number(s_sub.get('coi_policy_number'))
+                bounced_addr = extract_bounced_email_from_notes(s_sub.get('notes'))
+                s_sub['bounced_email'] = bounced_addr
+                s_sub['email_bounced'] = bool(bounced_addr)
                 return jsonify({'status': 'success', 'subcontractor': s_sub})
 
             elif request.method == 'DELETE':
@@ -6331,13 +6334,37 @@ def api_manage_subcontractor(id):
                 crew_size = int(data.get('crew_size', current_sub['crew_size'] or 2))
                 specialties = data.get('specialties', current_sub['specialties'])
                 hourly_rate_range = data.get('hourly_rate_range', current_sub['hourly_rate_range'])
-                coi_status = data.get('coi_status', current_sub['coi_status'])
+                from core.services.subcontractor_doc_extractor import (
+                    upsert_subcontractor_note_tag,
+                    remove_subcontractor_note_tag,
+                    VALID_TERRITORIES,
+                )
+                coi_status = (str(data.get('coi_status') or '').strip() if 'coi_status' in data else '') or current_sub['coi_status']
                 coi_expiration_date = data.get('coi_expiration_date') if 'coi_expiration_date' in data else current_sub['coi_expiration_date']
-                w9_status = data.get('w9_status', current_sub['w9_status'])
+                w9_status = (str(data.get('w9_status') or '').strip() if 'w9_status' in data else '') or current_sub['w9_status']
                 dwc83_signed = bool(data.get('dwc83_signed', current_sub['dwc83_signed']))
                 msa_signed = bool(data.get('msa_signed', current_sub.get('msa_signed')))
-                status = data.get('status', current_sub['status'])
+                status = (str(data.get('status') or '').strip() if 'status' in data else '') or current_sub['status']
                 notes = data.get('notes', current_sub['notes'])
+                if 'territory' in data:
+                    req_terr = str(data.get('territory') or '').strip()
+                    if req_terr in VALID_TERRITORIES:
+                        notes = upsert_subcontractor_note_tag(notes, 'Territory', req_terr)
+                prev_email_norm = (current_sub.get('email') or '').strip().lower()
+                if 'email' in data and patch_sub_email_norm != prev_email_norm:
+                    notes = remove_subcontractor_note_tag(notes, 'Email Bounced')
+                coi_extracted_json_val = current_sub.get('coi_extracted_json')
+                if 'certificate_holder_verified' in data:
+                    try:
+                        parsed_coi = json.loads(coi_extracted_json_val) if isinstance(coi_extracted_json_val, str) and coi_extracted_json_val.strip() else (coi_extracted_json_val if isinstance(coi_extracted_json_val, dict) else {})
+                    except Exception:
+                        parsed_coi = {}
+                    if not isinstance(parsed_coi, dict):
+                        parsed_coi = {}
+                    parsed_coi['certificate_holder_verified'] = bool(data.get('certificate_holder_verified'))
+                    parsed_coi['certificate_holder_verified_by'] = getattr(current_user, 'username', 'admin')
+                    parsed_coi['certificate_holder_verified_at'] = dt_cls.utcnow().isoformat() + 'Z'
+                    coi_extracted_json_val = json.dumps(parsed_coi)
                 rating = float(data.get('rating', current_sub['rating'] or 5.0))
 
                 if 'status' in data and status == 'Active Partner':
@@ -6401,6 +6428,7 @@ def api_manage_subcontractor(id):
                         crew_size = %s, specialties = %s, hourly_rate_range = %s,
                         coi_status = %s, coi_expiration_date = %s, w9_status = %s,
                         dwc83_signed = %s, status = %s, notes = %s, rating = %s,
+                        coi_extracted_json = %s,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE id = %s;
                 ''', (
@@ -6412,7 +6440,8 @@ def api_manage_subcontractor(id):
                     city, state, coverage_counties,
                     crew_size, specialties, hourly_rate_range,
                     coi_status, coi_expiration_date, w9_status,
-                    dwc83_signed, status, notes, rating, id
+                    dwc83_signed, status, notes, rating,
+                    coi_extracted_json_val, id
                 ))
                 conn.commit()
                 try:
@@ -6755,15 +6784,26 @@ def api_download_subcontractor_document(id, doc_type):
                 vault_dir=HR_VAULT_DIR,
             )
 
+            inline_mode = str(request.args.get('inline') or '').strip().lower() in ('1', 'true', 'yes')
             if vault_doc and vault_doc.get('bytes'):
                 ext = os.path.splitext(vault_doc.get('file_key') or file_key or '.pdf')[1] or '.pdf'
                 dl_name = f"{sub['company_name'].replace(' ', '_')}_{doc_type.upper()}_v{vault_doc.get('version_number', 1)}{ext}"
+                mime_guess = vault_doc.get('mime_type') or 'application/pdf'
+                if ext.lower() in ('.jpg', '.jpeg'):
+                    mime_guess = 'image/jpeg'
+                elif ext.lower() == '.png':
+                    mime_guess = 'image/png'
+                elif ext.lower() == '.pdf':
+                    mime_guess = 'application/pdf'
                 resp = send_file(
                     io.BytesIO(vault_doc['bytes']),
-                    mimetype=vault_doc.get('mime_type') or 'application/pdf',
-                    as_attachment=True,
+                    mimetype=mime_guess,
+                    as_attachment=(not inline_mode),
                     download_name=dl_name,
                 )
+                if inline_mode:
+                    resp.headers['Content-Disposition'] = f'inline; filename="{dl_name}"'
+                    resp.headers['X-Frame-Options'] = 'SAMEORIGIN'
                 resp.headers['X-Sigma-Vault-SHA256'] = vault_doc.get('sha256_checksum') or ''
                 resp.headers['X-Sigma-Vault-Verified'] = 'true' if vault_doc.get('checksum_verified') else 'false'
                 resp.headers['X-Sigma-Vault-Version'] = str(vault_doc.get('version_number', 1))
@@ -6798,7 +6838,12 @@ def api_download_subcontractor_document(id, doc_type):
                 conn.rollback()
 
             ext = os.path.splitext(file_key)[1] or '.pdf'
-            return send_file(file_path, as_attachment=True, download_name=f"{sub['company_name'].replace(' ', '_')}_{doc_type.upper()}{ext}")
+            dl_legacy_name = f"{sub['company_name'].replace(' ', '_')}_{doc_type.upper()}{ext}"
+            resp_legacy = send_file(file_path, as_attachment=(not inline_mode), download_name=dl_legacy_name)
+            if inline_mode:
+                resp_legacy.headers['Content-Disposition'] = f'inline; filename="{dl_legacy_name}"'
+                resp_legacy.headers['X-Frame-Options'] = 'SAMEORIGIN'
+            return resp_legacy
     finally:
         if conn: conn.close()
 
@@ -6873,6 +6918,19 @@ def api_send_subcontractor_onboarding(id):
                     'onboarding_url': onboarding_url,
                     'review_mode': 'Operations Review Approved',
                 })
+                if email_ok and '[email bounced:' in str(sub.get('notes') or '').lower():
+                    from core.services.subcontractor_doc_extractor import remove_subcontractor_note_tag
+                    cleaned_notes = remove_subcontractor_note_tag(sub.get('notes'), 'Email Bounced')
+                    cur.execute(
+                        'UPDATE "SubcontractorPartners" SET notes = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s;',
+                        (cleaned_notes, id),
+                    )
+                    conn.commit()
+            try:
+                from blueprints.operations import invalidate_operations_caches
+                invalidate_operations_caches()
+            except Exception:
+                pass
 
             return jsonify({
                 'status': 'success',
@@ -7004,6 +7062,265 @@ def api_approve_subcontractor_partner(id):
                 'email_sent': email_ok,
                 'message': f"{sub.get('company_name')} verified and activated as an Active Partner."
             })
+    finally:
+        if conn: conn.close()
+
+
+@crm_api_bp.route('/api/v1/workforce/subcontractors/<int:id>/request-correction', methods=['POST'])
+@login_required
+def api_request_subcontractor_correction(id):
+    """
+    Enterprise Compliance Correction Request (BUG-202):
+    Sends a plain-English correction email (e.g., asking the partner to add
+    HWB Cleaning Services LLC, P.O. Box 38465, Dallas, TX 75238 as Certificate Holder)
+    with a refreshed 14-day onboarding portal link and logs the outreach.
+    """
+    import secrets
+    data = request.get_json(silent=True) or {}
+    requested_items = data.get('items') or []
+    if isinstance(requested_items, str):
+        requested_items = [requested_items]
+    requested_items = [str(it).strip() for it in requested_items if str(it).strip()]
+    custom_note = str(data.get('custom_note') or '').strip()
+    if not requested_items and not custom_note:
+        return jsonify({
+            'status': 'error',
+            'message': 'Please select at least one needed item or enter a short note.'
+        }), 400
+
+    conn = get_db(current_app.config['DATABASE_URL'])
+    try:
+        from database.schema_engine import ensure_subcontractor_onboarding_schema
+        ensure_subcontractor_onboarding_schema(conn)
+        with conn.cursor() as cur:
+            cur.execute('SELECT * FROM "SubcontractorPartners" WHERE id = %s;', (id,))
+            row = cur.fetchone()
+            if not row:
+                return jsonify({'status': 'error', 'message': 'Subcontractor not found'}), 404
+            sub = dict(row)
+            tok = sub.get('onboarding_token') or f"sub_{id}_{secrets.token_urlsafe(24)}"
+
+            cur.execute('''
+                UPDATE "SubcontractorPartners"
+                SET onboarding_token = %s,
+                    onboarding_token_expires_at = CURRENT_TIMESTAMP + INTERVAL '14 days',
+                    onboarding_status = CASE
+                        WHEN onboarding_status = 'Approved / Active' THEN onboarding_status
+                        ELSE 'Correction Requested'
+                    END,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                RETURNING onboarding_status;
+            ''', (tok, id))
+            st_row = cur.fetchone()
+            new_stage = st_row['onboarding_status'] if isinstance(st_row, dict) else st_row[0]
+
+            onboarding_url = f"https://www.hwbcleaning.com/onboard/subcontractor/{tok}"
+            summary_items = '; '.join(requested_items) if requested_items else custom_note
+            cur.execute('''
+                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description, timestamp)
+                VALUES (%s, 'Subcontractor', 'Document Correction Requested', %s, CURRENT_TIMESTAMP);
+            ''', (
+                id,
+                f"Requested document update from {sub.get('company_name')} ({sub.get('email') or 'no email'}): {summary_items[:280]}",
+            ))
+            conn.commit()
+            try:
+                from blueprints.operations import invalidate_operations_caches
+                invalidate_operations_caches()
+            except Exception:
+                pass
+
+            from core.services.notification_service import send_subcontractor_correction_email
+            email_ok = False
+            email_detail = 'No partner email on file — copy SMS message below'
+            if sub.get('email'):
+                email_ok, email_detail = send_subcontractor_correction_email(
+                    {
+                        'partner_id': id,
+                        'company_name': sub.get('company_name'),
+                        'contact_name': sub.get('contact_name'),
+                        'email': sub.get('email'),
+                        'onboarding_url': onboarding_url,
+                    },
+                    requested_items=requested_items,
+                    custom_note=custom_note,
+                )
+
+            first_name = (sub.get('contact_name') or 'Partner').split()[0]
+            sms_body = (
+                f"HWB Cleaning Services: Hi {first_name}, quick update needed on your partner file "
+                f"({summary_items[:120]}). Please list HWB Cleaning Services LLC, P.O. Box 38465, "
+                f"Dallas, TX 75238 as Certificate Holder and upload here: {onboarding_url} "
+                f"- Questions? Call (214) 586-0257."
+            )
+            return jsonify({
+                'status': 'success',
+                'subcontractor_id': id,
+                'onboarding_status': new_stage,
+                'onboarding_url': onboarding_url,
+                'sms_body': sms_body,
+                'email_sent': email_ok,
+                'email_detail': email_detail,
+                'message': (
+                    f"Correction request emailed to {sub.get('email')}!"
+                    if email_ok
+                    else f"Correction request logged for {sub.get('company_name')} ({email_detail})."
+                ),
+            })
+    finally:
+        if conn: conn.close()
+
+
+@crm_api_bp.route('/api/v1/workforce/subcontractors/scan-bounces', methods=['POST'])
+@login_required
+def api_scan_subcontractor_bounces():
+    """
+    Enterprise Email Bounce Detection (BUG-202):
+    Scans the Microsoft Outlook inbox for recent 550/Undeliverable bounce messages
+    over the last 30 days, matches failed addresses against "SubcontractorPartners".email,
+    and flags bounced partner rows visibly via [Email Bounced: <addr>] in notes.
+    """
+    import msal
+    import requests as http_requests
+    from core.services.subcontractor_doc_extractor import upsert_subcontractor_note_tag
+
+    cfg = current_app.config
+    client_id = cfg.get("GRAPH_CLIENT_ID") or cfg.get("GRAPH_API_PROD_APPLICATION_ID") or os.environ.get("GRAPH_CLIENT_ID") or os.environ.get("GRAPH_API_PROD_APPLICATION_ID")
+    client_secret = cfg.get("GRAPH_CLIENT_SECRET") or cfg.get("GRAPH_API_PROD_SECRET_VALUE") or os.environ.get("GRAPH_CLIENT_SECRET") or os.environ.get("GRAPH_API_PROD_SECRET_VALUE")
+    tenant_id = cfg.get("GRAPH_TENANT_ID") or cfg.get("GRAPH_API_PROD_TENANT_ID") or os.environ.get("GRAPH_TENANT_ID") or os.environ.get("GRAPH_API_PROD_TENANT_ID")
+    user_id = cfg.get("GRAPH_USER_ID") or os.environ.get("GRAPH_USER_ID") or "hdominguez@hwbcleaning.com"
+
+    if not all([tenant_id, client_id, client_secret]):
+        return jsonify({
+            'status': 'warning',
+            'matched_count': 0,
+            'newly_flagged_count': 0,
+            'bounced_partners': [],
+            'message': 'Outlook inbox credentials are not configured in this environment.',
+        }), 200
+
+    try:
+        authority = f"https://login.microsoftonline.com/{tenant_id}"
+        app_msal = msal.ConfidentialClientApplication(client_id, authority=authority, client_credential=client_secret)
+        token_res = app_msal.acquire_token_for_client(scopes=["https://graph.microsoft.com/.default"])
+        access_token = token_res.get("access_token")
+        if not access_token:
+            return jsonify({
+                'status': 'warning',
+                'matched_count': 0,
+                'newly_flagged_count': 0,
+                'bounced_partners': [],
+                'message': 'Unable to authenticate with Microsoft Outlook inbox right now.',
+            }), 200
+
+        since_iso = (dt_cls.utcnow() - datetime.timedelta(days=30)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        url = f"https://graph.microsoft.com/v1.0/users/{user_id}/mailFolders/Inbox/messages"
+        params = {
+            "$top": "100",
+            "$select": "subject,from,receivedDateTime,bodyPreview,body",
+            "$filter": f"receivedDateTime ge {since_iso}",
+            "$orderby": "receivedDateTime desc",
+        }
+        resp = http_requests.get(url, headers={"Authorization": f"Bearer {access_token}"}, params=params, timeout=12)
+        if resp.status_code != 200:
+            return jsonify({
+                'status': 'warning',
+                'matched_count': 0,
+                'newly_flagged_count': 0,
+                'bounced_partners': [],
+                'message': f'Outlook inbox scan returned HTTP {resp.status_code}.',
+            }), 200
+
+        messages = resp.json().get("value", []) or []
+        bounced_emails = set()
+        email_regex = re.compile(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}')
+        bounce_keywords = ('undeliverable', 'mail delivery subsystem', 'delivery has failed', '550 5.1.1', 'address not found', 'returned mail', 'delivery status notification')
+
+        for msg in messages:
+            subj = str(msg.get("subject") or "").lower()
+            from_addr = str(((msg.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower()
+            preview = str(msg.get("bodyPreview") or "")
+            body_txt = str(((msg.get("body") or {}).get("content")) or "")
+            combined_low = f"{subj} {from_addr} {preview.lower()}"
+            is_ndr = (
+                any(kw in combined_low for kw in bounce_keywords)
+                or 'postmaster@' in from_addr
+                or 'mailer-daemon' in from_addr
+            )
+            if not is_ndr:
+                continue
+            for found_email in email_regex.findall(f"{preview} {body_txt}"):
+                low_em = found_email.strip().lower()
+                if not low_em or low_em.endswith('@hwbcleaning.com') or 'postmaster@' in low_em or 'mailer-daemon' in low_em or 'microsoft.com' in low_em or 'protection.outlook.com' in low_em:
+                    continue
+                bounced_emails.add(low_em)
+    except Exception as scan_err:
+        current_app.logger.warning(f"[SUBCONTRACTOR BOUNCE SCAN] Outlook scan warning: {scan_err}")
+        return jsonify({
+            'status': 'warning',
+            'matched_count': 0,
+            'newly_flagged_count': 0,
+            'bounced_partners': [],
+            'message': f'Outlook bounce scan could not complete: {scan_err}',
+        }), 200
+
+    conn = get_db(current_app.config['DATABASE_URL'])
+    try:
+        matched_partners = []
+        newly_flagged = 0
+        with conn.cursor() as cur:
+            if bounced_emails:
+                cur.execute('''
+                    SELECT id, company_name, email, notes
+                    FROM "SubcontractorPartners"
+                    WHERE LOWER(BTRIM(COALESCE(email, ''))) = ANY(%s);
+                ''', (list(bounced_emails),))
+                rows = cur.fetchall()
+                for r in rows:
+                    pid = r['id']
+                    p_email = (r.get('email') or '').strip()
+                    p_notes = r.get('notes') or ''
+                    already_tagged = '[email bounced:' in p_notes.lower()
+                    new_notes = upsert_subcontractor_note_tag(p_notes, 'Email Bounced', p_email)
+                    if not already_tagged or new_notes != p_notes:
+                        cur.execute('''
+                            UPDATE "SubcontractorPartners"
+                            SET notes = %s, updated_at = CURRENT_TIMESTAMP
+                            WHERE id = %s;
+                        ''', (new_notes, pid))
+                        if not already_tagged:
+                            newly_flagged += 1
+                            cur.execute('''
+                                INSERT INTO "GlobalActivities" (parent_id, parent_type, activity_type, description, timestamp)
+                                VALUES (%s, 'Subcontractor', 'Email Bounce Detected', %s, CURRENT_TIMESTAMP);
+                            ''', (pid, f"Outlook 550 bounce detected for {r.get('company_name')} ({p_email}). Flagged for phone/SMS follow-up."))
+                    matched_partners.append({
+                        'id': pid,
+                        'reference_code': f"SUB-#{int(pid):04d}",
+                        'company_name': r.get('company_name'),
+                        'email': p_email,
+                    })
+                conn.commit()
+                if newly_flagged > 0:
+                    try:
+                        from blueprints.operations import invalidate_operations_caches
+                        invalidate_operations_caches()
+                    except Exception:
+                        pass
+
+        return jsonify({
+            'status': 'success',
+            'scanned_messages': len(messages),
+            'matched_count': len(matched_partners),
+            'newly_flagged_count': newly_flagged,
+            'bounced_partners': matched_partners,
+            'message': (
+                f"Bounce scan complete: {len(matched_partners)} bounced partner email(s) found ({newly_flagged} newly flagged)."
+                if matched_partners
+                else f"Bounce scan complete ({len(messages)} inbox emails checked): zero bounced partner emails found."
+            ),
+        })
     finally:
         if conn: conn.close()
 
